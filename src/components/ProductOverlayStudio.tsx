@@ -15,7 +15,7 @@ import {
   RenderResult,
   SearchIntentHook,
 } from '@/types';
-import { ALLMAX_PRODUCTS } from '@/data/allmaxProducts';
+import { ALLMAX_PRODUCTS, EMPTY_PRODUCT_FALLBACK } from '@/data/allmaxProducts';
 import { renderMockupMedia } from '@/lib/videoRenderer';
 import QRCode from 'qrcode';
 import {
@@ -72,7 +72,7 @@ export const ProductOverlayStudio = forwardRef<
     ref
   ) => {
     const [selectedProduct] = useState<AllmaxProduct>(
-      initialProduct || ALLMAX_PRODUCTS[0]
+      initialProduct || ALLMAX_PRODUCTS[0] || EMPTY_PRODUCT_FALLBACK
     );
     const [previewTab, setPreviewTab] = useState<'reel' | 'endcard'>('reel');
     const [showSafeZones, setShowSafeZones] = useState<boolean>(false);
@@ -140,7 +140,7 @@ export const ProductOverlayStudio = forwardRef<
     const altText = `Fitness athlete ${creatorHandle} in gym featuring Allmax ${selectedProduct.shortName} with code ${promoShort}`;
 
     const [config, setConfig] = useState<OverlayConfig>({
-      productId: (initialProduct || ALLMAX_PRODUCTS[0]).id,
+      productId: (initialProduct || ALLMAX_PRODUCTS[0] || EMPTY_PRODUCT_FALLBACK).id,
       x: 17,
       y: 76,
       scale: 0.50,

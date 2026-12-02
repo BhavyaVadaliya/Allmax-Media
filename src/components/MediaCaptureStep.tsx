@@ -23,7 +23,18 @@ import {
   EyeOff,
 } from 'lucide-react';
 import { AllmaxProduct, MediaItem, SearchIntentHook } from '@/types';
-import { ALLMAX_PRODUCTS, SAMPLE_CREATOR_MEDIA } from '@/data/allmaxProducts';
+import {
+  ALLMAX_PRODUCTS,
+  EMPTY_PRODUCT_FALLBACK,
+  SAMPLE_CREATOR_MEDIA,
+} from '@/data/allmaxProducts';
+import {
+  getProductCountries,
+  getProductSizes,
+  getUniqueFlavorsForSizes,
+  getMatchingVariants,
+  ResolvedVariantItem,
+} from '@/data/productCatalog';
 import { getSearchHooksForProduct } from '@/data/searchHooks';
 
 interface MediaCaptureStepProps {
@@ -51,6 +62,141 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
 }) => {
   // Sub-step state within Step 1 (Create): 1 = SKU, 2 = Hook, 3 = Clip
   const [subStep, setSubStep] = useState<1 | 2 | 3>(selectedMedia ? 3 : 1);
+
+  // Cascading 4-step product variant filter state (Product -> Country -> Sizes -> Flavors)
+  const defaultProdId = selectedProduct.id;
+  const initialCountry =
+    selectedProduct.selectedCountry || getProductCountries(defaultProdId)[0] || 'Canada';
+  const initialSizes = getProductSizes(defaultProdId, initialCountry);
+  const initialFlavors = getUniqueFlavorsForSizes(defaultProdId, initialCountry, initialSizes);
+
+  const [selectedCountry, setSelectedCountry] = useState<string>(initialCountry);
+  const [selectedSizes, setSelectedSizes] = useState<string[]>(initialSizes);
+  const [selectedFlavors, setSelectedFlavors] = useState<string[]>(initialFlavors);
+
+  const availableCountries = getProductCountries(selectedProduct.id);
+  const availableSizes = getProductSizes(selectedProduct.id, selectedCountry);
+  const availableFlavors = getUniqueFlavorsForSizes(
+    selectedProduct.id,
+    selectedCountry,
+    selectedSizes
+  );
+  const matchingVariants = getMatchingVariants(
+    selectedProduct.id,
+    selectedCountry,
+    selectedSizes,
+    selectedFlavors,
+    selectedProduct.svgGraphic
+  );
+
+  // Ensure parent selectedProduct has initial variant image/metadata on mount
+  useEffect(() => {
+    if (!selectedProduct.selectedCountry && matchingVariants.length > 0) {
+      const first = matchingVariants[0];
+      const base = ALLMAX_PRODUCTS.find((p) => p.id === selectedProduct.id) || selectedProduct;
+      onSelectProduct({
+        ...base,
+        svgGraphic: first.image,
+        selectedCountry: first.country,
+        selectedSize: first.size,
+        selectedFlavor: first.flavor,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const selectVariantCard = (variant: ResolvedVariantItem) => {
+    const baseProduct =
+      ALLMAX_PRODUCTS.find((p) => p.id === variant.productId) ||
+      ALLMAX_PRODUCTS[0] ||
+      EMPTY_PRODUCT_FALLBACK;
+    onSelectProduct({
+      ...baseProduct,
+      svgGraphic: variant.image,
+      selectedCountry: variant.country,
+      selectedSize: variant.size,
+      selectedFlavor: variant.flavor,
+    });
+  };
+
+  const handleProductChange = (productId: string) => {
+    const nextProd =
+      ALLMAX_PRODUCTS.find((p) => p.id === productId) ||
+      ALLMAX_PRODUCTS[0] ||
+      EMPTY_PRODUCT_FALLBACK;
+    const nextCountry = getProductCountries(nextProd.id)[0] || 'Canada';
+    const nextSizes = getProductSizes(nextProd.id, nextCountry);
+    const nextFlavors = getUniqueFlavorsForSizes(nextProd.id, nextCountry, nextSizes);
+    setSelectedCountry(nextCountry);
+    setSelectedSizes(nextSizes);
+    setSelectedFlavors(nextFlavors);
+    const first = getMatchingVariants(
+      nextProd.id,
+      nextCountry,
+      nextSizes,
+      nextFlavors,
+      nextProd.svgGraphic
+    )[0];
+    onSelectProduct({
+      ...nextProd,
+      svgGraphic: first?.image || nextProd.svgGraphic,
+      selectedCountry: first?.country || nextCountry,
+      selectedSize: first?.size,
+      selectedFlavor: first?.flavor,
+    });
+  };
+
+  const handleCountryChange = (country: string) => {
+    const nextSizes = getProductSizes(selectedProduct.id, country);
+    const nextFlavors = getUniqueFlavorsForSizes(selectedProduct.id, country, nextSizes);
+    setSelectedCountry(country);
+    setSelectedSizes(nextSizes);
+    setSelectedFlavors(nextFlavors);
+    const base =
+      ALLMAX_PRODUCTS.find((p) => p.id === selectedProduct.id) ||
+      ALLMAX_PRODUCTS[0] ||
+      EMPTY_PRODUCT_FALLBACK;
+    const first = getMatchingVariants(
+      selectedProduct.id,
+      country,
+      nextSizes,
+      nextFlavors,
+      base.svgGraphic
+    )[0];
+    if (first) {
+      selectVariantCard(first);
+    }
+  };
+
+  const toggleSizeFilter = (size: string) => {
+    const nextSizes = selectedSizes.includes(size)
+      ? selectedSizes.filter((s) => s !== size)
+      : [...selectedSizes, size];
+    const nextAvailFlavors = getUniqueFlavorsForSizes(
+      selectedProduct.id,
+      selectedCountry,
+      nextSizes
+    );
+    setSelectedSizes(nextSizes);
+    setSelectedFlavors((prev) => prev.filter((f) => nextAvailFlavors.includes(f)));
+  };
+
+  const toggleFlavorFilter = (flavor: string) => {
+    setSelectedFlavors((prev) =>
+      prev.includes(flavor) ? prev.filter((f) => f !== flavor) : [...prev, flavor]
+    );
+  };
+
+  const handleResetFilters = () => {
+    const allSizes = getProductSizes(selectedProduct.id, selectedCountry);
+    const allFlavors = getUniqueFlavorsForSizes(
+      selectedProduct.id,
+      selectedCountry,
+      allSizes
+    );
+    setSelectedSizes(allSizes);
+    setSelectedFlavors(allFlavors);
+  };
 
   const [isRecording, setIsRecording] = useState<boolean>(false);
   const [recordingSeconds, setRecordingSeconds] = useState<number>(0);
@@ -326,8 +472,8 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
     subStep === 1
       ? 'SUB-STEP 1.1 (CREATE 1/3): PRODUCT SKU'
       : subStep === 2
-      ? 'SUB-STEP 1.2 (CREATE 2/3): SEARCH HOOK'
-      : 'SUB-STEP 1.3 (CREATE 3/3): RECORD / CLIP';
+        ? 'SUB-STEP 1.2 (CREATE 2/3): SEARCH HOOK'
+        : 'SUB-STEP 1.3 (CREATE 3/3): RECORD / CLIP';
 
   return (
     <div className="h-full flex flex-col bg-[#F8FAFC] overflow-hidden select-none">
@@ -370,72 +516,270 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
       </div>
 
       {/* ================================================================= */}
-      {/* SUB-STEP 1.1: SELECT ALLMAX PRODUCT SKU                           */}
+      {/* SUB-STEP 1.1: PRODUCT -> COUNTRY -> SIZE -> FLAVORS + IMAGES      */}
       {/* ================================================================= */}
       {subStep === 1 && (
         <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3.5 space-y-3">
-            <div>
-              <h1 className="text-lg sm:text-xl font-black text-slate-900 tracking-tight">
-                Select Allmax Product SKU
-              </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Tap the supplement you are featuring to load verified packaging &amp; scripts.
-              </p>
+          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3 space-y-2.5">
+            {/* Selected Variant Live Preview Banner */}
+            <div className="rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm flex items-center space-x-3">
+              <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0 p-1">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={selectedProduct.svgGraphic}
+                  alt={selectedProduct.name}
+                  className="h-full w-auto object-contain drop-shadow-sm"
+                />
+              </div>
+              <div className="min-w-0 flex-1">
+                <span className="text-[9px] font-black tracking-wider text-[#FF4800] uppercase block">
+                  SELECTED PRODUCT IMAGE
+                </span>
+                <p className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                  {selectedProduct.name}{' '}
+                  {selectedProduct.selectedFlavor ? `• ${selectedProduct.selectedFlavor}` : ''}
+                </p>
+                <p className="text-[10px] font-semibold text-slate-500 truncate">
+                  {selectedProduct.selectedCountry || selectedCountry} •{' '}
+                  {selectedProduct.selectedSize || 'Standard'}
+                </p>
+              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 pb-2">
-              {ALLMAX_PRODUCTS.map((product) => {
-                const isSelected = selectedProduct.id === product.id;
-                return (
-                  <button
-                    key={product.id}
-                    onClick={() => onSelectProduct(product)}
-                    className={`text-left rounded-2xl p-3 transition-all active:scale-[0.98] flex flex-col justify-between border-2 ${
-                      isSelected
-                        ? 'bg-orange-50/60 border-[#FF4800] shadow-md shadow-orange-500/10'
-                        : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
-                    }`}
-                  >
-                    {/* Top Row: Spec Pill & Checkmark */}
-                    <div className="flex items-center justify-between gap-1 w-full">
-                      <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200/80 text-[9px] font-black text-slate-700 uppercase truncate">
-                        {product.specs[0]?.value || product.category}
-                      </span>
+            {/* 1. CHOOSE A PRODUCT */}
+            <div className="rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm space-y-1.5">
+              <div className="flex items-center space-x-2">
+                <span className="w-5 h-5 rounded-md bg-[#FF4800] text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                  1
+                </span>
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                  Choose a Product
+                </span>
+              </div>
+              {ALLMAX_PRODUCTS.length === 0 ? (
+                <div className="rounded-xl bg-[#F8FAFC] border border-dashed border-slate-300 px-3 py-3 text-center text-xs font-bold text-slate-500">
+                  No products added yet.
+                </div>
+              ) : (
+                <select
+                  value={selectedProduct.id}
+                  onChange={(e) => handleProductChange(e.target.value)}
+                  className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#FF4800]"
+                >
+                  {ALLMAX_PRODUCTS.map((product) => (
+                    <option key={product.id} value={product.id}>
+                      {product.name} ({product.category})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
 
-                      <span
-                        className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 border ${
-                          isSelected
-                            ? 'bg-[#FF4800] border-[#FF4800] text-white'
-                            : 'border-slate-300 bg-white'
+            {/* 2. SELECT COUNTRY (Radio-style per selected product) */}
+            {availableCountries.length > 0 && (
+              <div className="rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm space-y-1.5">
+                <div className="flex items-center space-x-2">
+                  <span className="w-5 h-5 rounded-md bg-[#FF4800] text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                    2
+                  </span>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                    Select Country
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {availableCountries.map((country) => {
+                    const active = selectedCountry === country;
+                    return (
+                      <button
+                        key={country}
+                        type="button"
+                        onClick={() => handleCountryChange(country)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black border flex items-center space-x-1.5 transition-all active:scale-95 ${
+                          active
+                            ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
+                            : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
                         }`}
                       >
-                        {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                      </span>
-                    </div>
+                        <span
+                          className={`w-2.5 h-2.5 rounded-full border ${
+                            active ? 'bg-white border-white' : 'border-slate-400'
+                          }`}
+                        />
+                        <span>{country}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
-                    {/* Product Tub Graphic */}
-                    <div className="my-2.5 flex items-center justify-center h-24">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={product.svgGraphic}
-                        alt={product.name}
-                        className="h-full w-auto object-contain drop-shadow-md"
-                      />
-                    </div>
+            {/* 3. SELECT SIZE (Multi-select filter per product + country) */}
+            {availableSizes.length > 0 && (
+              <div className="rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="w-5 h-5 rounded-md bg-[#FF4800] text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                      3
+                    </span>
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                      Select Size
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    {selectedSizes.length}/{availableSizes.length}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {availableSizes.map((size) => {
+                    const checked = selectedSizes.includes(size);
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => toggleSizeFilter(size)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold border flex items-center space-x-1.5 transition-all active:scale-95 ${
+                          checked
+                            ? 'bg-orange-50 text-[#FF4800] border-[#FF4800]/60'
+                            : 'bg-[#F8FAFC] text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        <span
+                          className={`w-3.5 h-3.5 rounded flex items-center justify-center border ${
+                            checked
+                              ? 'bg-[#FF4800] border-[#FF4800] text-white'
+                              : 'bg-white border-slate-300'
+                          }`}
+                        >
+                          {checked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                        </span>
+                        <span>{size}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
-                    {/* Name & Tagline */}
-                    <div>
-                      <p className="text-xs font-black text-slate-900 uppercase tracking-tight truncate">
-                        {product.shortName}
-                      </p>
-                      <p className="text-[10px] text-slate-500 truncate mt-0.5">
-                        {product.tagline}
-                      </p>
-                    </div>
+            {/* 4. CHOOSE FLAVORS (Multi-select filter per product + country + sizes) */}
+            {availableFlavors.length > 0 && (
+              <div className="rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <span className="w-5 h-5 rounded-md bg-[#FF4800] text-white text-[11px] font-black flex items-center justify-center shrink-0">
+                      4
+                    </span>
+                    <span className="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                      Choose Flavors
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="text-[10px] font-black text-[#FF4800] hover:underline"
+                  >
+                    Reset All
                   </button>
-                );
-              })}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {availableFlavors.map((flavor) => {
+                    const checked = selectedFlavors.includes(flavor);
+                    return (
+                      <button
+                        key={flavor}
+                        type="button"
+                        onClick={() => toggleFlavorFilter(flavor)}
+                        className={`px-2 py-1 rounded-lg text-[10px] font-bold border flex items-center space-x-1 transition-all active:scale-95 ${
+                          checked
+                            ? 'bg-orange-50 text-[#FF4800] border-[#FF4800]/50'
+                            : 'bg-[#F8FAFC] text-slate-500 border-slate-200'
+                        }`}
+                      >
+                        <span
+                          className={`w-3 h-3 rounded-sm flex items-center justify-center border ${
+                            checked
+                              ? 'bg-[#FF4800] border-[#FF4800] text-white'
+                              : 'bg-white border-slate-300'
+                          }`}
+                        >
+                          {checked && <Check className="w-2 h-2 stroke-[3]" />}
+                        </span>
+                        <span>{flavor}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Matching Available Product Images Grid */}
+            <div className="space-y-1.5 pt-0.5 pb-1">
+              <div className="flex items-center justify-between px-0.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-slate-700">
+                  Available Product Images ({matchingVariants.length})
+                </span>
+                <span className="text-[10px] font-bold text-slate-400">Tap to select</span>
+              </div>
+
+              {matchingVariants.length === 0 ? (
+                <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-4 text-center text-xs font-bold text-slate-500">
+                  Select at least one size or flavor above to view available images.
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  {matchingVariants.map((item) => {
+                    const isPicked =
+                      selectedProduct.id === item.productId &&
+                      selectedProduct.selectedCountry === item.country &&
+                      selectedProduct.selectedSize === item.size &&
+                      selectedProduct.selectedFlavor === item.flavor;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => selectVariantCard(item)}
+                        className={`text-left rounded-2xl p-2.5 transition-all active:scale-[0.98] border-2 flex flex-col justify-between ${
+                          isPicked
+                            ? 'bg-orange-50/70 border-[#FF4800] shadow-md shadow-orange-500/10'
+                            : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[8px] font-black text-slate-700 uppercase">
+                            {item.country} • {item.size}
+                          </span>
+                          <span
+                            className={`w-4 h-4 rounded-full flex items-center justify-center border ${
+                              isPicked
+                                ? 'bg-[#FF4800] border-[#FF4800] text-white'
+                                : 'bg-white border-slate-300'
+                            }`}
+                          >
+                            {isPicked && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                          </span>
+                        </div>
+
+                        <div className="my-2 flex items-center justify-center h-20">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={item.image}
+                            alt={`${selectedProduct.name} ${item.flavor}`}
+                            className="h-full w-auto object-contain drop-shadow"
+                          />
+                        </div>
+
+                        <div>
+                          <p className="text-[11px] font-black text-slate-900 uppercase truncate">
+                            {selectedProduct.name}
+                          </p>
+                          <p className="text-[10px] font-bold text-[#FF4800] truncate">
+                            {item.flavor}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
@@ -482,11 +826,10 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                   <button
                     key={hook.id}
                     onClick={() => onSelectHook(hook)}
-                    className={`w-full text-left rounded-2xl p-3.5 transition-all active:scale-[0.99] border-2 space-y-2 ${
-                      isSelected
-                        ? 'bg-orange-50/50 border-[#FF4800] shadow-md shadow-orange-500/10'
-                        : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
-                    }`}
+                    className={`w-full text-left rounded-2xl p-3.5 transition-all active:scale-[0.99] border-2 space-y-2 ${isSelected
+                      ? 'bg-orange-50/50 border-[#FF4800] shadow-md shadow-orange-500/10'
+                      : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
+                      }`}
                   >
                     {/* Query Row */}
                     <div className="flex items-start justify-between gap-2">
@@ -662,11 +1005,10 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
 
                   <button
                     onClick={() => setShowEyeLevelPrompter((prev) => !prev)}
-                    className={`px-3 py-2 rounded-full backdrop-blur-md text-[11px] font-bold border active:scale-95 transition-all flex items-center space-x-1 ${
-                      showEyeLevelPrompter
-                        ? 'bg-[#FF4800]/90 text-white border-[#FF4800]'
-                        : 'bg-black/65 text-slate-300 border-white/20'
-                    }`}
+                    className={`px-3 py-2 rounded-full backdrop-blur-md text-[11px] font-bold border active:scale-95 transition-all flex items-center space-x-1 ${showEyeLevelPrompter
+                      ? 'bg-[#FF4800]/90 text-white border-[#FF4800]'
+                      : 'bg-black/65 text-slate-300 border-white/20'
+                      }`}
                     title="Toggle Eye-Level Teleprompter"
                   >
                     {showEyeLevelPrompter ? (

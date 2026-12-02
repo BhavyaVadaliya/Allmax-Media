@@ -32,10 +32,13 @@ export interface AllmaxProduct {
   accentColor: string;
   defaultScale: number;
   allmaxUrl: string;
-  svgGraphic: string; // High-res SVG graphic representation of the product tub
+  svgGraphic: string; // High-res SVG graphic or variant PNG of the product tub
+  selectedCountry?: string;
+  selectedSize?: string;
+  selectedFlavor?: string;
 }
 
-export type OverlayPositionPreset = 
+export type OverlayPositionPreset =
   | 'bottom-right'
   | 'bottom-left'
   | 'top-right'

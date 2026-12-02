@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { ALLMAX_PRODUCTS } from '@/data/allmaxProducts';
+import { ALLMAX_PRODUCTS, EMPTY_PRODUCT_FALLBACK } from '@/data/allmaxProducts';
 
 interface AppIntroSplashProps {
   onComplete: () => void;
@@ -14,9 +14,9 @@ export const AppIntroSplash: React.FC<AppIntroSplashProps> = ({ onComplete }) =>
   const [activePillar, setActivePillar] = useState(0);
 
   // Pick 3 signature Allmax tubs for the 3D fan-out hero showcase
-  const tubCenter = ALLMAX_PRODUCTS[0]; // ISOFLEX
-  const tubLeft = ALLMAX_PRODUCTS[2] || ALLMAX_PRODUCTS[1]; // IMPACT IGNITER
-  const tubRight = ALLMAX_PRODUCTS[3] || ALLMAX_PRODUCTS[1]; // AMINOCORE
+  const tubCenter = ALLMAX_PRODUCTS[0] || EMPTY_PRODUCT_FALLBACK;
+  const tubLeft = ALLMAX_PRODUCTS[2] || ALLMAX_PRODUCTS[1] || EMPTY_PRODUCT_FALLBACK;
+  const tubRight = ALLMAX_PRODUCTS[3] || ALLMAX_PRODUCTS[1] || EMPTY_PRODUCT_FALLBACK;
 
   useEffect(() => {
     const pillarTimer1 = setTimeout(() => setActivePillar(1), 750);

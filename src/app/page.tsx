@@ -17,7 +17,7 @@ import {
   PostHistoryItem,
   SearchIntentHook,
 } from '@/types';
-import { ALLMAX_PRODUCTS } from '@/data/allmaxProducts';
+import { ALLMAX_PRODUCTS, EMPTY_PRODUCT_FALLBACK } from '@/data/allmaxProducts';
 
 const DEFAULT_PROFILE: CreatorProfile = {
   studioName: "Alex's Studio",
@@ -68,7 +68,9 @@ export default function HomePage() {
   const [postHistory, setPostHistory] = useState<PostHistoryItem[]>(DEFAULT_HISTORY);
 
   const [selectedMedia, setSelectedMedia] = useState<MediaItem | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<AllmaxProduct>(ALLMAX_PRODUCTS[0]);
+  const [selectedProduct, setSelectedProduct] = useState<AllmaxProduct>(
+    ALLMAX_PRODUCTS[0] || EMPTY_PRODUCT_FALLBACK
+  );
   const [selectedHook, setSelectedHook] = useState<SearchIntentHook | null>(null);
   const [renderResult, setRenderResult] = useState<RenderResult | null>(null);
 
