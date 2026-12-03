@@ -184,6 +184,15 @@ export const ExportPublishStep: React.FC<ExportPublishStepProps> = ({
 
       {/* Scrollable Main Content */}
       <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3.5 space-y-3 safe-bottom">
+        {/* Preview Packaged Reel Button (Directly below Step 1/2/3 bar) */}
+        <button
+          onClick={() => setShowReelPreview(true)}
+          className="w-full py-3 px-4 rounded-2xl bg-orange-50 hover:bg-orange-100 border-2 border-[#FF4800]/45 text-[#FF4800] font-black text-xs sm:text-sm uppercase tracking-wider shadow-sm active:scale-95 transition-all flex items-center justify-center space-x-2"
+        >
+          <Play className="w-4 h-4 fill-[#FF4800]" />
+          <span>Preview Packaged Reel</span>
+        </button>
+
         {/* 1. Packaged & Ready Summary Card */}
         <div className="rounded-3xl bg-white border border-slate-200 p-3.5 shadow-sm flex items-center space-x-3.5">
           <div className="w-16 h-20 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-center shrink-0 p-1.5">
@@ -210,29 +219,19 @@ export const ExportPublishStep: React.FC<ExportPublishStepProps> = ({
               {hookTitle}
             </h2>
 
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] text-slate-500 font-medium truncate">
-                {product.shortName} • 720×1280 {renderResult.mediaType === 'video' ? 'MP4' : 'PNG'} + SEO Copy
-              </p>
-
-              <button
-                onClick={() => setShowReelPreview(true)}
-                className="shrink-0 inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-orange-50 border border-orange-200 text-[10px] font-black text-[#FF4800] hover:bg-orange-100 active:scale-95"
-              >
-                <Play className="w-2.5 h-2.5 fill-[#FF4800]" />
-                <span>Preview</span>
-              </button>
-            </div>
+            <p className="text-[11px] text-slate-500 font-medium truncate">
+              {product.shortName} • 720×1280 {renderResult.mediaType === 'video' ? 'MP4' : 'PNG'} + SEO Copy
+            </p>
           </div>
         </div>
 
         {/* 2. 1. Download Branded MP4 */}
         <button
           onClick={handleDownload}
-          className="w-full rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 p-3.5 shadow-sm flex items-center justify-between active:scale-[0.99] transition-all"
+          className="w-full rounded-3xl bg-orange-50/60 hover:bg-orange-50 border-2 border-[#FF4800]/45 p-3.5 shadow-sm flex items-center justify-between active:scale-[0.99] transition-all"
         >
           <div className="flex items-center space-x-3">
-            <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-white border border-orange-200 flex items-center justify-center">
               <Download className="w-4 h-4 text-[#FF4800] stroke-[2.5]" />
             </div>
             <span className="text-xs sm:text-sm font-black text-slate-900">
@@ -240,13 +239,13 @@ export const ExportPublishStep: React.FC<ExportPublishStepProps> = ({
             </span>
           </div>
 
-          <span className="px-2 py-0.5 rounded-md bg-slate-100 text-[10px] font-black text-slate-500 uppercase">
+          <span className="px-2 py-0.5 rounded-md bg-white border border-orange-200 text-[10px] font-black text-[#FF4800] uppercase">
             {renderResult.mediaType === 'video' ? 'MP4' : 'PNG'}
           </span>
         </button>
 
         {/* 3. 2. Instagram Reels */}
-        <div className="rounded-3xl bg-white border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+        <div className="rounded-3xl bg-orange-50/60 border-2 border-[#FF4800]/45 p-3.5 shadow-sm space-y-2.5">
           <div className="flex items-center space-x-2">
             <Instagram className="w-4 h-4 text-pink-600" />
             <h3 className="text-xs sm:text-sm font-black text-slate-900">
@@ -256,7 +255,7 @@ export const ExportPublishStep: React.FC<ExportPublishStepProps> = ({
 
           <button
             onClick={handleInstagramPost}
-            className="w-full rounded-2xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 px-3.5 py-3 flex items-center justify-between text-xs font-bold text-slate-800 active:scale-[0.99] transition-all"
+            className="w-full rounded-2xl bg-white hover:bg-slate-50 border border-orange-200/80 px-3.5 py-3 flex items-center justify-between text-xs font-bold text-slate-800 active:scale-[0.99] transition-all"
           >
             <span>Copy SEO Caption &amp; Alt Text • Open Instagram</span>
             <ExternalLink className="w-3.5 h-3.5 text-pink-600 shrink-0" />
@@ -264,7 +263,7 @@ export const ExportPublishStep: React.FC<ExportPublishStepProps> = ({
         </div>
 
         {/* 4. 3. TikTok Search */}
-        <div className="rounded-3xl bg-white border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+        <div className="rounded-3xl bg-orange-50/60 border-2 border-[#FF4800]/45 p-3.5 shadow-sm space-y-2.5">
           <div className="flex items-center space-x-2">
             <Smartphone className="w-4 h-4 text-sky-600" />
             <h3 className="text-xs sm:text-sm font-black text-slate-900">
@@ -274,7 +273,7 @@ export const ExportPublishStep: React.FC<ExportPublishStepProps> = ({
 
           <button
             onClick={handleTikTokPost}
-            className="w-full rounded-2xl bg-[#F8FAFC] hover:bg-slate-100 border border-slate-200 px-3.5 py-3 flex items-center justify-between text-xs font-bold text-slate-800 active:scale-[0.99] transition-all"
+            className="w-full rounded-2xl bg-white hover:bg-slate-50 border border-orange-200/80 px-3.5 py-3 flex items-center justify-between text-xs font-bold text-slate-800 active:scale-[0.99] transition-all"
           >
             <span>Copy Search Caption • Open TikTok</span>
             <ExternalLink className="w-3.5 h-3.5 text-sky-600 shrink-0" />

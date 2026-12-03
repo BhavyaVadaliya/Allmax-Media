@@ -745,39 +745,39 @@ export const ProductOverlayStudio = forwardRef<
           )}
 
           {/* Promo Lockup & Compliance Card (Discount Code + 2s End-Card + FDA/Health Canada Claims) */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm space-y-2">
+          <div className="rounded-2xl bg-white border border-slate-200 p-3 shadow-sm space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-slate-800">
-                <Tag className="w-3.5 h-3.5 text-[#FF4800]" />
-                <span>Promo Lockup &amp; Compliance</span>
+              <span className="flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-slate-800 whitespace-nowrap">
+                <Tag className="w-3.5 h-3.5 text-[#FF4800] shrink-0" />
+                <span>Promo &amp; Compliance</span>
               </span>
               {isClaimCompliant ? (
-                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[9px] font-black text-emerald-700">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                  <span>FDA / Health Canada Approved</span>
+                <span className="shrink-0 inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[9px] font-black text-emerald-700 whitespace-nowrap">
+                  <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
+                  <span>FDA / HC Approved</span>
                 </span>
               ) : (
-                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[9px] font-black text-amber-800">
-                  <AlertTriangle className="w-3 h-3 text-amber-600" />
-                  <span>Review &ldquo;{restrictedMatch?.[0]}&rdquo; Claim</span>
+                <span className="shrink-0 inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[9px] font-black text-amber-800 whitespace-nowrap">
+                  <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
+                  <span>Review &ldquo;{restrictedMatch?.[0]}&rdquo;</span>
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-              <div className="rounded-xl bg-[#F8FAFC] border border-slate-200/80 px-2.5 py-1.5 flex items-center justify-between gap-1.5">
+            <div className="space-y-1.5 text-[10px]">
+              <div className="rounded-xl bg-[#F8FAFC] border border-slate-200/80 px-3 py-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <span className="text-[8px] font-black uppercase tracking-wider text-slate-400 block">
                     Discount Lockup
                   </span>
-                  <span className="font-mono font-black text-slate-900 truncate block">
+                  <span className="font-mono font-black text-xs text-slate-900 truncate block">
                     {showDiscount ? selectedPromoCode : 'No Discount'}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowDiscount((prev) => !prev)}
-                  className={`shrink-0 px-2 py-1 rounded-lg text-[9px] font-black border transition-all ${
+                  className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-black border transition-all ${
                     showDiscount
                       ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
                       : 'bg-[#FF4800] text-white border-[#FF4800] hover:bg-[#E63E00]'
@@ -790,24 +790,27 @@ export const ProductOverlayStudio = forwardRef<
               <button
                 type="button"
                 onClick={() => setPreviewTab('endcard')}
-                className="text-left rounded-xl bg-[#F8FAFC] hover:bg-orange-50/70 border border-slate-200/80 hover:border-[#FF4800]/40 px-2.5 py-1.5 transition-colors"
+                className="w-full text-left rounded-xl bg-[#F8FAFC] hover:bg-orange-50/70 border border-slate-200/80 hover:border-[#FF4800]/40 px-3 py-2 flex items-center justify-between gap-2 transition-colors"
               >
-                <span className="text-[8px] font-black uppercase tracking-wider text-slate-400 block">
-                  2-Sec Branded End-Card
-                </span>
-                <span className="font-black text-[#FF4800] truncate block">
-                  2.0s QR Outro Active →
-                </span>
+                <div>
+                  <span className="text-[8px] font-black uppercase tracking-wider text-slate-400 block">
+                    2-Sec Branded End-Card
+                  </span>
+                  <span className="font-black text-[11px] text-[#FF4800] block">
+                    2.0s QR Outro Active
+                  </span>
+                </div>
+                <span className="text-xs font-black text-[#FF4800]">→</span>
               </button>
             </div>
 
             {/* Multiple Available Discount Options */}
             {showDiscount && (
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block">
                   Available Discount Options
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="grid grid-cols-3 gap-1.5">
                   {discountOptions.map((opt) => {
                     const formatted = `${promoShort} • ${opt}`;
                     const isSelected = selectedPromoCode === formatted;
@@ -816,7 +819,7 @@ export const ProductOverlayStudio = forwardRef<
                         key={opt}
                         type="button"
                         onClick={() => setSelectedPromoCode(formatted)}
-                        className={`px-2 py-1 rounded-lg text-[10px] font-black border transition-all ${
+                        className={`px-2 py-1.5 rounded-lg text-[10px] font-black border text-center transition-all ${
                           isSelected
                             ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
                             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -830,7 +833,7 @@ export const ProductOverlayStudio = forwardRef<
               </div>
             )}
 
-            <div className="rounded-xl bg-emerald-50/60 border border-emerald-200/70 px-2.5 py-1.5 text-[10px] text-slate-700 flex items-center justify-between gap-2">
+            <div className="rounded-xl bg-emerald-50/60 border border-emerald-200/70 px-2.5 py-2 text-[10px] text-slate-700 flex items-center justify-between gap-2">
               <span className="truncate">
                 <strong className="text-emerald-800">Approved Claim:</strong> {selectedProduct.tagline}
               </span>
@@ -841,32 +844,32 @@ export const ProductOverlayStudio = forwardRef<
           </div>
 
           {/* Burned-In Kinetic Subtitles & Multi-Layer AI Search SEO Card */}
-          <div className="rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm space-y-2">
+          <div className="rounded-2xl bg-white border border-slate-200 p-3 shadow-sm space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-slate-800">
-                <Sparkles className="w-3.5 h-3.5 text-[#FF4800]" />
-                <span>Multi-Layer AI &amp; Search SEO</span>
+              <span className="flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-slate-800 whitespace-nowrap">
+                <Sparkles className="w-3.5 h-3.5 text-[#FF4800] shrink-0" />
+                <span>AI &amp; Search SEO</span>
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-orange-50 border border-[#FF4800]/30 text-[9px] font-black text-[#FF4800]">
-                98/100 • Search Indexed
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-orange-50 border border-[#FF4800]/30 text-[9px] font-black text-[#FF4800] whitespace-nowrap">
+                98/100 • Indexed
               </span>
             </div>
 
             <div className="grid grid-cols-3 gap-1.5 text-[9px] font-bold">
-              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 px-2 py-1 text-emerald-800 truncate">
-                ✓ {media.transcript ? 'Auto-Transcribed' : 'Spoken Audio'}
+              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 px-2 py-1.5 text-emerald-800 truncate text-center">
+                ✓ {media.transcript ? 'Transcribed' : 'Spoken Audio'}
               </div>
-              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 px-2 py-1 text-emerald-800 truncate">
+              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 px-2 py-1.5 text-emerald-800 truncate text-center">
                 ✓ OCR Banner
               </div>
-              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 px-2 py-1 text-emerald-800 truncate">
-                ✓ TikTok / IG SEO
+              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 px-2 py-1.5 text-emerald-800 truncate text-center">
+                ✓ IG / TikTok SEO
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <div className="space-y-2.5">
               <div>
-                <label className="text-[8px] font-black uppercase tracking-wider text-slate-400 block mb-0.5">
+                <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">
                   Search-Query OCR Banner
                 </label>
                 <input
@@ -875,15 +878,15 @@ export const ProductOverlayStudio = forwardRef<
                   onChange={(e) =>
                     setConfig((prev) => ({ ...prev, ocrBannerTitle: e.target.value }))
                   }
-                  className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#FF4800]"
+                  className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#FF4800]"
                   placeholder="OCR Banner Title"
                 />
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-0.5">
-                  <label className="text-[8px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                    <Captions className="w-2.5 h-2.5 text-[#FF4800]" />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <Captions className="w-3 h-3 text-[#FF4800]" />
                     <span>Burned-In Kinetic Subtitles</span>
                   </label>
                   <div className="flex items-center space-x-2">
@@ -895,7 +898,7 @@ export const ProductOverlayStudio = forwardRef<
                             media.transcript || selectedHook?.script || kineticLine
                           )
                         }
-                        className="text-[8px] font-black text-[#FF4800] hover:underline"
+                        className="text-[9px] font-black text-[#FF4800] hover:underline"
                       >
                         Sync Audio
                       </button>
@@ -903,7 +906,7 @@ export const ProductOverlayStudio = forwardRef<
                     <button
                       type="button"
                       onClick={() => setShowSubtitles((prev) => !prev)}
-                      className={`px-1.5 py-0.5 rounded text-[8px] font-black border transition-all ${
+                      className={`px-2 py-0.5 rounded text-[9px] font-black border transition-all ${
                         showSubtitles
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-slate-100 text-slate-500 border-slate-200'
@@ -918,7 +921,7 @@ export const ProductOverlayStudio = forwardRef<
                   disabled={!showSubtitles}
                   value={subtitleText}
                   onChange={(e) => setSubtitleText(e.target.value)}
-                  className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#FF4800] disabled:opacity-45"
+                  className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#FF4800] disabled:opacity-45"
                   placeholder="Frame-synced subtitle text"
                 />
               </div>

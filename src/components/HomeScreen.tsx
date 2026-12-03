@@ -8,11 +8,9 @@ import {
   ArrowRight,
   ChevronRight,
   Settings,
+  Menu,
+  User,
   X,
-  Check,
-  Copy,
-  Smartphone,
-  RotateCcw,
   Video,
   Sparkles,
   Share2,
@@ -21,33 +19,24 @@ import { CreatorProfile, PostHistoryItem } from '@/types';
 
 interface HomeScreenProps {
   profile: CreatorProfile;
-  onUpdateProfile: (profile: CreatorProfile) => void;
   postHistory: PostHistoryItem[];
   onCreatePost: () => void;
   onOpenHistory: () => void;
-  onOpenMobileModal: () => void;
-  onReplayIntro: () => void;
+  onOpenProfile: () => void;
+  onOpenSettings: () => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   profile,
-  onUpdateProfile,
   postHistory,
   onCreatePost,
   onOpenHistory,
-  onOpenMobileModal,
-  onReplayIntro,
+  onOpenProfile,
+  onOpenSettings,
 }) => {
-  const [showSettingsModal, setShowSettingsModal] = useState(false);
-  const [copiedCode, setCopiedCode] = useState(false);
-
-  // Local state for Settings form
-  const [draftName, setDraftName] = useState(profile.studioName);
-  const [draftHandle, setDraftHandle] = useState(profile.handle);
-  const [draftCode, setDraftCode] = useState(profile.promoCode);
+  const [showMenu, setShowMenu] = useState(false);
 
   const totalSaves = postHistory.reduce((acc, item) => acc + item.saves, 0);
-  const totalCodeUses = postHistory.reduce((acc, item) => acc + item.codeUses, 0);
   const promoShort = profile.promoCode.split('•')[0].trim() || 'ALEX15';
 
   const steps = [
@@ -94,29 +83,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     },
   ];
 
-  const handleCopyCode = () => {
-    navigator.clipboard.writeText(profile.promoCode);
-    setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 2000);
-  };
-
-  const handleOpenSettings = () => {
-    setDraftName(profile.studioName);
-    setDraftHandle(profile.handle);
-    setDraftCode(profile.promoCode);
-    setShowSettingsModal(true);
-  };
-
-  const handleSaveSettings = (e: React.FormEvent) => {
-    e.preventDefault();
-    onUpdateProfile({
-      studioName: draftName.trim() || "Alex's Studio",
-      handle: draftHandle.trim() || '@alex_lifts_allmax',
-      promoCode: draftCode.trim() || 'ALEX15 • 20% OFF',
-    });
-    setShowSettingsModal(false);
-  };
-
   return (
     <div className="relative h-full w-full bg-gradient-to-b from-[#080B12] via-[#0E1422] to-[#06080D] text-white flex flex-col overflow-hidden select-none safe-bottom">
       {/* Dark Athletic Carbon Grid + Radial Spotlight Background */}
@@ -158,79 +124,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
 
           <button
-            onClick={handleOpenSettings}
-            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white active:scale-95 transition-all"
-            title="Studio Settings"
+            onClick={() => setShowMenu(true)}
+            className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white active:scale-95 transition-all"
+            title="Open Menu"
+            aria-label="Open Menu"
           >
-            <Settings className="w-3.5 h-3.5 text-[#FF4800]" />
-            <span>Settings</span>
+            <Menu className="w-4 h-4 text-[#FF4800]" />
           </button>
         </div>
       </header>
 
       {/* Main Scrollable Unified Home + Content Engine */}
       <main className="relative z-10 flex-1 min-h-0 overflow-y-auto scrollbar-none px-4 py-4 max-w-lg w-full mx-auto space-y-4">
-        {/* 1. Private Creator Workspace Card */}
-        <section className="rounded-3xl bg-white/[0.06] backdrop-blur-md border border-white/12 p-4 space-y-3.5 shadow-lg">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <span className="text-[10px] font-black tracking-[0.14em] text-slate-400 uppercase block">
-                PRIVATE CREATOR WORKSPACE
-              </span>
-              <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight mt-0.5 truncate">
-                {profile.studioName}
-              </h1>
-              <p className="text-xs font-mono text-slate-400 mt-0.5 truncate">{profile.handle}</p>
-            </div>
-
-            {/* Active Promo Code Pill */}
-            <button
-              onClick={handleCopyCode}
-              className="shrink-0 text-right px-3 py-1.5 rounded-2xl bg-[#FF4800]/15 border border-[#FF4800]/45 hover:bg-[#FF4800]/25 active:scale-95 transition-all"
-              title="Tap to copy promo code"
-            >
-              <span className="text-[9px] font-black tracking-wider text-[#FF6A2B] uppercase block">
-                {copiedCode ? '✓ COPIED' : 'ACTIVE CODE'}
-              </span>
-              <span className="text-xs font-black text-white tracking-wide flex items-center justify-end gap-1 mt-0.5">
-                <span>{profile.promoCode}</span>
-                {copiedCode ? (
-                  <Check className="w-3 h-3 text-emerald-400" />
-                ) : (
-                  <Copy className="w-2.5 h-2.5 text-slate-300" />
-                )}
-              </span>
-            </button>
-          </div>
-
-          {/* 3 Metric Stat Cards */}
-          <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl bg-black/30 border border-white/10 py-2.5 px-2 text-center">
-              <span className="text-lg sm:text-xl font-black text-white block leading-none">
-                {postHistory.length}
-              </span>
-              <span className="text-[10px] font-bold text-slate-400 mt-1 block">
-                Posts Created
-              </span>
-            </div>
-
-            <div className="rounded-2xl bg-black/30 border border-white/10 py-2.5 px-2 text-center">
-              <span className="text-lg sm:text-xl font-black text-emerald-400 block leading-none">
-                {totalSaves.toLocaleString()}
-              </span>
-              <span className="text-[10px] font-bold text-slate-400 mt-1 block">Total Saves</span>
-            </div>
-
-            <div className="rounded-2xl bg-black/30 border border-white/10 py-2.5 px-2 text-center">
-              <span className="text-lg sm:text-xl font-black text-[#FF6A2B] block leading-none">
-                {totalCodeUses.toLocaleString()}
-              </span>
-              <span className="text-[10px] font-bold text-slate-400 mt-1 block">Code Uses</span>
-            </div>
-          </div>
-        </section>
-
-        {/* 2. Guided 3-Step Workflow: Allmax Content Engine */}
+        {/* Guided 3-Step Workflow: Allmax Content Engine */}
         <section className="space-y-3">
           <div className="space-y-1">
             <div className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full bg-[#FF4800]/15 border border-[#FF4800]/40">
@@ -240,7 +146,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </span>
             </div>
             <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight">
-              Allmax Content Engine
+              Allmax Studio
             </h2>
             <p className="text-xs text-slate-300/85 leading-relaxed">
               Three fast steps turn raw gym footage into search-indexed Instagram Reels &amp; TikTok
@@ -314,41 +220,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             })}
           </div>
         </section>
-
-        {/* 3. Quick Navigation: Post History & Studio Settings */}
-        <section className="grid grid-cols-2 gap-2.5 pb-1">
-          <button
-            onClick={onOpenHistory}
-            className="text-left rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/12 p-3 flex items-center justify-between gap-2 active:scale-[0.98] transition-all"
-          >
-            <div className="flex items-center space-x-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-sky-500/15 border border-sky-400/25 flex items-center justify-center shrink-0">
-                <History className="w-4 h-4 text-sky-400" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs font-black text-white truncate">Post History</h3>
-                <p className="text-[10px] text-slate-400 truncate">Saves &amp; codes</p>
-              </div>
-            </div>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          </button>
-
-          <button
-            onClick={handleOpenSettings}
-            className="text-left rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/12 p-3 flex items-center justify-between gap-2 active:scale-[0.98] transition-all"
-          >
-            <div className="flex items-center space-x-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-[#FF4800]/15 border border-[#FF4800]/30 flex items-center justify-center shrink-0">
-                <Settings className="w-4 h-4 text-[#FF4800]" />
-              </div>
-              <div className="min-w-0">
-                <h3 className="text-xs font-black text-white truncate">Studio Settings</h3>
-                <p className="text-[10px] text-slate-400 truncate">Code &amp; app</p>
-              </div>
-            </div>
-            <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          </button>
-        </section>
       </main>
 
       {/* Bottom Sticky Continue CTA */}
@@ -364,103 +235,147 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </div>
 
-      {/* Studio Settings Modal */}
-      {showSettingsModal && (
+      {/* Proper Right-Side Mobile Sidebar Drawer */}
+      {showMenu && (
         <div
-          onClick={() => setShowSettingsModal(false)}
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowMenu(false)}
+          className="absolute inset-0 z-50 bg-black/60 backdrop-blur-[2px] flex justify-end"
         >
-          <div
+          <aside
             onClick={(e) => e.stopPropagation()}
-            className="bg-[#0F1523] rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl border border-white/15 text-white"
+            className="h-full w-64 max-w-[82%] bg-gradient-to-b from-[#111827] to-[#0B101B] border-l border-white/15 shadow-2xl flex flex-col justify-between p-4"
           >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Settings className="w-4 h-4 text-[#FF4800]" />
-                <h3 className="text-base font-black text-white">Studio Settings</h3>
+            <div className="space-y-4">
+              {/* Sidebar Header */}
+              <div className="flex items-center justify-between pb-3 border-b border-white/10">
+                <div className="flex items-center space-x-2">
+                  <div className="w-8 h-8 rounded-full bg-[#FF4800] flex items-center justify-center shadow-md shadow-[#FF4800]/30">
+                    <Flame className="w-4 h-4 text-white fill-white" />
+                  </div>
+                  <div className="text-xs font-black tracking-wide uppercase">
+                    <span className="text-white">ALLMAX</span>{' '}
+                    <span className="text-[#FF4800]">STUDIO</span>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowMenu(false)}
+                  className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-slate-300 active:scale-95 transition-all"
+                  aria-label="Close Menu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               </div>
-              <button
-                onClick={() => setShowSettingsModal(false)}
-                className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center"
-              >
-                <X className="w-4 h-4" />
-              </button>
+
+              {/* Creator Profile Card */}
+              <div className="rounded-xl bg-white/[0.05] border border-white/10 px-3 py-2.5">
+                <div className="text-xs font-black text-white truncate">{profile.studioName}</div>
+                <div className="text-[11px] font-mono text-slate-400 truncate mt-0.5">
+                  {profile.handle}
+                </div>
+              </div>
+
+              {/* Navigation Items */}
+              <nav className="space-y-2">
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    onCreatePost();
+                  }}
+                  className="w-full text-left rounded-xl bg-[#FF4800]/15 hover:bg-[#FF4800]/25 border border-[#FF4800]/40 p-3 flex items-center justify-between gap-2 active:scale-[0.98] transition-all"
+                >
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-[#FF4800] flex items-center justify-center shrink-0">
+                      <Video className="w-4 h-4 text-white" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-white">Create Reel</div>
+                      <div className="text-[10px] text-orange-200/80 truncate">
+                        Step 1: Choose SKU
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-orange-200 shrink-0" />
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    onOpenProfile();
+                  }}
+                  className="w-full text-left rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 p-3 flex items-center justify-between gap-2 active:scale-[0.98] transition-all"
+                >
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center shrink-0">
+                      <User className="w-4 h-4 text-emerald-400" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-white">Profile</div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        Edit name, handle &amp; code
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    onOpenHistory();
+                  }}
+                  className="w-full text-left rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 p-3 flex items-center justify-between gap-2 active:scale-[0.98] transition-all"
+                >
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/25 flex items-center justify-center shrink-0">
+                      <History className="w-4 h-4 text-sky-400" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-white">Post History</div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        Reels table &amp; saves
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowMenu(false);
+                    onOpenSettings();
+                  }}
+                  className="w-full text-left rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 p-3 flex items-center justify-between gap-2 active:scale-[0.98] transition-all"
+                >
+                  <div className="flex items-center space-x-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+                      <Settings className="w-4 h-4 text-[#FF4800]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-white">Studio Settings</div>
+                      <div className="text-[10px] text-slate-400 truncate">
+                        Code, handle &amp; app
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              </nav>
             </div>
 
-            <form onSubmit={handleSaveSettings} className="space-y-3">
-              <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
-                  Workspace Name
-                </label>
-                <input
-                  type="text"
-                  value={draftName}
-                  onChange={(e) => setDraftName(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-black/35 border border-white/15 text-sm font-bold text-white focus:outline-none focus:border-[#FF4800]"
-                  placeholder="Alex's Studio"
-                />
+            {/* Sidebar Footer */}
+            <div className="pt-3 border-t border-white/10 space-y-2">
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span className="text-slate-400">Active Code</span>
+                <span className="px-2 py-0.5 rounded bg-[#FF4800]/15 border border-[#FF4800]/40 text-[#FF6A2B] font-bold">
+                  {promoShort}
+                </span>
               </div>
-
-              <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
-                  Creator Handle
-                </label>
-                <input
-                  type="text"
-                  value={draftHandle}
-                  onChange={(e) => setDraftHandle(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-black/35 border border-white/15 text-sm font-mono font-bold text-white focus:outline-none focus:border-[#FF4800]"
-                  placeholder="@alex_lifts_allmax"
-                />
+              <div className="flex items-center justify-between text-[10px] text-slate-500">
+                <span>{postHistory.length} Posts</span>
+                <span>{totalSaves.toLocaleString()} Saves</span>
               </div>
-
-              <div>
-                <label className="block text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1">
-                  Active Promo Code
-                </label>
-                <input
-                  type="text"
-                  value={draftCode}
-                  onChange={(e) => setDraftCode(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-black/35 border border-white/15 text-sm font-black text-white focus:outline-none focus:border-[#FF4800]"
-                  placeholder="ALEX15 • 20% OFF"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-3 rounded-2xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-xs uppercase tracking-wider shadow-md shadow-orange-500/25 active:scale-95 transition-all"
-              >
-                Save Workspace Settings
-              </button>
-            </form>
-
-            <div className="pt-2 border-t border-white/10 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSettingsModal(false);
-                  onOpenMobileModal();
-                }}
-                className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-bold text-white flex items-center justify-center space-x-1.5"
-              >
-                <Smartphone className="w-3.5 h-3.5 text-[#FF4800]" />
-                <span>Android APK</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setShowSettingsModal(false);
-                  onReplayIntro();
-                }}
-                className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-bold text-white flex items-center justify-center space-x-1.5"
-              >
-                <RotateCcw className="w-3.5 h-3.5 text-slate-300" />
-                <span>Replay Intro</span>
-              </button>
             </div>
-          </div>
+          </aside>
         </div>
       )}
     </div>

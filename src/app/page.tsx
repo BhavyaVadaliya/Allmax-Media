@@ -4,6 +4,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Navbar } from '@/components/Navbar';
 import { HomeScreen } from '@/components/HomeScreen';
 import { PostHistoryScreen } from '@/components/PostHistoryScreen';
+import { ProfileScreen } from '@/components/ProfileScreen';
+import { SettingsScreen } from '@/components/SettingsScreen';
 import { MediaCaptureStep } from '@/components/MediaCaptureStep';
 import { ProductOverlayStudio, ProductOverlayStudioRef } from '@/components/ProductOverlayStudio';
 import { ExportPublishStep } from '@/components/ExportPublishStep';
@@ -60,7 +62,7 @@ const DEFAULT_HISTORY: PostHistoryItem[] = [
 
 export default function HomePage() {
   const [showIntro, setShowIntro] = useState<boolean>(true);
-  const [activeView, setActiveView] = useState<'home' | 'history' | 'studio'>('home');
+  const [activeView, setActiveView] = useState<'home' | 'history' | 'profile' | 'settings' | 'studio'>('home');
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
   const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
 
@@ -185,18 +187,32 @@ export default function HomePage() {
       {activeView === 'home' ? (
         <HomeScreen
           profile={profile}
-          onUpdateProfile={handleUpdateProfile}
           postHistory={postHistory}
           onCreatePost={handleStartCreatePost}
           onOpenHistory={() => setActiveView('history')}
-          onOpenMobileModal={() => setIsMobileModalOpen(true)}
-          onReplayIntro={() => setShowIntro(true)}
+          onOpenProfile={() => setActiveView('profile')}
+          onOpenSettings={() => setActiveView('settings')}
         />
       ) : activeView === 'history' ? (
         <PostHistoryScreen
           profile={profile}
           postHistory={postHistory}
           onNewPost={handleStartCreatePost}
+          onGoHome={() => setActiveView('home')}
+        />
+      ) : activeView === 'profile' ? (
+        <ProfileScreen
+          profile={profile}
+          onUpdateProfile={handleUpdateProfile}
+          postHistory={postHistory}
+          onGoHome={() => setActiveView('home')}
+        />
+      ) : activeView === 'settings' ? (
+        <SettingsScreen
+          profile={profile}
+          onOpenMobileModal={() => setIsMobileModalOpen(true)}
+          onReplayIntro={() => setShowIntro(true)}
+          onOpenProfile={() => setActiveView('profile')}
           onGoHome={() => setActiveView('home')}
         />
       ) : (
