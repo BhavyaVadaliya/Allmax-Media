@@ -9,11 +9,11 @@ import {
   User,
   X,
   Video,
-  Home,
   QrCode,
   Instagram,
   Music2,
 } from 'lucide-react';
+import { BottomTabBar } from './BottomTabBar';
 import { CreatorProfile, PostHistoryItem } from '@/types';
 
 interface HomeScreenProps {
@@ -174,59 +174,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </section>
       </main>
 
-      {/* Clean Mobile Bottom Icon Navigation Bar */}
-      <nav className="relative z-10 shrink-0 bg-[#0A0E18]/95 backdrop-blur-md border-t border-white/10 px-4 py-2.5">
-        <div className="max-w-lg w-full mx-auto flex items-center justify-around">
-          <button
-            type="button"
-            className="flex flex-col items-center space-y-1 text-[#FF4800]"
-            aria-label="Home"
-          >
-            <Home className="w-5 h-5" />
-            <span className="text-[10px] font-bold">Home</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenHistory}
-            className="flex flex-col items-center space-y-1 text-slate-400 hover:text-white transition-colors"
-            aria-label="History"
-          >
-            <History className="w-5 h-5" />
-            <span className="text-[10px] font-bold">History</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onCreatePost}
-            className="flex flex-col items-center space-y-1 text-slate-400 hover:text-[#FF4800] transition-colors"
-            aria-label="Create"
-          >
-            <Video className="w-5 h-5" />
-            <span className="text-[10px] font-bold">Create</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="flex flex-col items-center space-y-1 text-slate-400 hover:text-white transition-colors"
-            aria-label="Settings"
-          >
-            <Settings className="w-5 h-5" />
-            <span className="text-[10px] font-bold">Settings</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenProfile}
-            className="flex flex-col items-center space-y-1 text-slate-400 hover:text-white transition-colors"
-            aria-label="Profile"
-          >
-            <User className="w-5 h-5" />
-            <span className="text-[10px] font-bold">Profile</span>
-          </button>
-        </div>
-      </nav>
+      {/* Shared Mobile Bottom Navigation Bar */}
+      <BottomTabBar
+        activeTab="home"
+        onGoHome={() => {}}
+        onOpenHistory={onOpenHistory}
+        onCreatePost={onCreatePost}
+        onOpenSettings={onOpenSettings}
+        onOpenProfile={onOpenProfile}
+      />
 
       {/* Proper Right-Side Mobile Sidebar Drawer */}
       {showMenu && (

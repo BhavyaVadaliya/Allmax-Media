@@ -129,7 +129,11 @@ export default function HomePage() {
       caption: selectedHook?.script,
       platforms: ['Instagram Reels', 'TikTok'],
       mediaType: result.mediaType,
-      createdAt: 'Just now',
+      createdAt: new Date().toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      }),
       saves: 0,
       codeUses: 0,
     };
@@ -199,6 +203,8 @@ export default function HomePage() {
           postHistory={postHistory}
           onNewPost={handleStartCreatePost}
           onGoHome={() => setActiveView('home')}
+          onOpenSettings={() => setActiveView('settings')}
+          onOpenProfile={() => setActiveView('profile')}
         />
       ) : activeView === 'profile' ? (
         <ProfileScreen
@@ -206,6 +212,9 @@ export default function HomePage() {
           onUpdateProfile={handleUpdateProfile}
           postHistory={postHistory}
           onGoHome={() => setActiveView('home')}
+          onOpenHistory={() => setActiveView('history')}
+          onCreatePost={handleStartCreatePost}
+          onOpenSettings={() => setActiveView('settings')}
         />
       ) : activeView === 'settings' ? (
         <SettingsScreen
@@ -213,6 +222,8 @@ export default function HomePage() {
           onOpenMobileModal={() => setIsMobileModalOpen(true)}
           onReplayIntro={() => setShowIntro(true)}
           onOpenProfile={() => setActiveView('profile')}
+          onOpenHistory={() => setActiveView('history')}
+          onCreatePost={handleStartCreatePost}
           onGoHome={() => setActiveView('home')}
         />
       ) : (
