@@ -22,6 +22,8 @@ import {
   Eye,
   EyeOff,
   SlidersHorizontal,
+  Clapperboard,
+  Upload,
 } from 'lucide-react';
 import { AllmaxProduct, MediaItem, SearchIntentHook } from '@/types';
 import {
@@ -63,6 +65,26 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
 }) => {
   // Sub-step state within Step 1 (Create): 1 = SKU, 2 = Hook, 3 = Clip
   const [subStep, setSubStep] = useState<1 | 2 | 3>(selectedMedia ? 3 : 1);
+  const [showGalleryPicker, setShowGalleryPicker] = useState<boolean>(false);
+  const [skuPickerStage, setSkuPickerStage] = useState<'product-list' | 'variant-images'>(
+    'product-list'
+  );
+  const [productSearchQuery, setProductSearchQuery] = useState<string>('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [pickedProductId, setPickedProductId] = useState<string | null>(null);
+
+  const productCategories = ['All', ...Array.from(new Set(ALLMAX_PRODUCTS.map((p) => p.category)))];
+  const filteredProducts = ALLMAX_PRODUCTS.filter((p) => {
+    const matchesCat = selectedCategory === 'All' || p.category === selectedCategory;
+    const q = productSearchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      p.name.toLowerCase().includes(q) ||
+      p.shortName.toLowerCase().includes(q) ||
+      p.category.toLowerCase().includes(q) ||
+      p.tagline.toLowerCase().includes(q);
+    return matchesCat && matchesQuery;
+  });
 
   // Cascading 4-step product variant filter state (Product -> Country -> Sizes -> Flavors)
   const defaultProdId = selectedProduct.id;
@@ -434,10 +456,17 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
       stopCameraStream();
       return;
     }
+    if (subStep === 3 && showGalleryPicker && !selectedMedia) {
+      setShowGalleryPicker(false);
+      return;
+    }
     if (subStep === 3) {
       setSubStep(2);
     } else if (subStep === 2) {
       setSubStep(1);
+      setSkuPickerStage('variant-images');
+    } else if (subStep === 1 && skuPickerStage === 'variant-images') {
+      setSkuPickerStage('product-list');
     } else if (onGoHome) {
       onGoHome();
     }
@@ -460,7 +489,9 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
 
   const subStepTitle =
     subStep === 1
-      ? '1.1 • Select Product'
+      ? skuPickerStage === 'product-list'
+        ? '1.1 • Select Product'
+        : '1.1 • Select Image'
       : subStep === 2
         ? '1.2 • Select Hook'
         : '1.3 • Add Video';
@@ -506,83 +537,209 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
       </div>
 
       {/* ================================================================= */}
-      {/* SUB-STEP 1.1: PRODUCT -> COUNTRY -> SIZE -> FLAVORS + IMAGES      */}
+      {/* SUB-STEP 1.1A: WHITE-THEME PRODUCT LIST                           */}
       {/* ================================================================= */}
-      {subStep === 1 && (
-        <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3 space-y-2.5">
-            {/* Selected Variant Live Preview Banner */}
-            <div className="rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm flex items-center space-x-3">
-              <div className="w-14 h-14 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center shrink-0 p-1">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={selectedProduct.svgGraphic}
-                  alt={selectedProduct.name}
-                  className="h-full w-auto object-contain drop-shadow-sm"
-                />
+      {subStep === 1 && skuPickerStage === 'product-list' && (
+        <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden bg-[#F8FAFC]">
+          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3.5 space-y-3">
+            {/* Title + Selected Count */}
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="flex items-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#FF4800]" />
+                  <span className="text-[10px] font-black uppercase tracking-wider text-[#FF4800]">
+                    GUIDED WORKFLOW • STEP 1
+                  </span>
+                </div>
+                <h1 className="text-xl font-black text-slate-900 tracking-tight leading-tight mt-0.5">
+                  Select Product SKU
+                </h1>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  {filteredProducts.length} of {ALLMAX_PRODUCTS.length} Items
+                </p>
               </div>
-              <div className="min-w-0 flex-1">
-                <span className="text-[9px] font-black tracking-wider text-[#FF4800] uppercase block">
-                  SELECTED PRODUCT IMAGE
+
+              <div className="shrink-0 inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 shadow-sm">
+                <span className="text-[11px] font-bold text-slate-600">Selected</span>
+                <span className="w-5 h-5 rounded-full bg-[#FF4800] text-white text-[10px] font-black flex items-center justify-center">
+                  {pickedProductId ? 1 : 0}
                 </span>
-                <p className="text-xs sm:text-sm font-black text-slate-900 truncate">
-                  {selectedProduct.name}{' '}
-                  {selectedProduct.selectedFlavor ? `• ${selectedProduct.selectedFlavor}` : ''}
-                </p>
-                <p className="text-[10px] font-semibold text-slate-500 truncate">
-                  {selectedProduct.selectedCountry || selectedCountry} •{' '}
-                  {selectedProduct.selectedSize || 'Standard'}
-                </p>
               </div>
             </div>
 
-            {/* 1. CHOOSE A PRODUCT */}
-            <div className="rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center space-x-2">
-                  <span className="w-5 h-5 rounded-md bg-[#FF4800] text-white text-[11px] font-black flex items-center justify-center shrink-0">
-                    1
-                  </span>
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-900">
-                    Choose a Product
-                  </span>
-                </div>
+            {/* Search Input */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={productSearchQuery}
+                onChange={(e) => setProductSearchQuery(e.target.value)}
+                placeholder="Search Allmax SKU (e.g., ACUTS, Allwhey)..."
+                className="w-full pl-9 pr-3 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-semibold text-slate-900 placeholder:text-slate-400 shadow-sm focus:outline-none focus:border-[#FF4800]"
+              />
+            </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowFilters((prev) => !prev)}
-                  className={`px-2.5 py-1 rounded-lg text-[10px] font-black border flex items-center space-x-1 transition-all active:scale-95 ${
-                    showFilters || selectedSizes.length + selectedFlavors.length > 0
-                      ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
-                      : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <SlidersHorizontal className="w-3 h-3" />
-                  <span>Filter</span>
-                  {selectedSizes.length + selectedFlavors.length > 0 && (
-                    <span className="px-1 rounded bg-white/20 text-[9px]">
-                      {selectedSizes.length + selectedFlavors.length}
-                    </span>
-                  )}
-                </button>
-              </div>
-              {ALLMAX_PRODUCTS.length === 0 ? (
-                <div className="rounded-xl bg-[#F8FAFC] border border-dashed border-slate-300 px-3 py-3 text-center text-xs font-bold text-slate-500">
-                  No products added yet.
+            {/* Category Filter Pills */}
+            <div className="flex items-center space-x-1.5 overflow-x-auto scrollbar-none pb-0.5">
+              {productCategories.map((cat) => {
+                const active = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`shrink-0 px-3 py-1.5 rounded-full text-[11px] font-black border transition-all active:scale-95 ${
+                      active
+                        ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm shadow-orange-500/25'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* White-Theme Product List Cards */}
+            <div className="space-y-2 pb-1">
+              {filteredProducts.length === 0 ? (
+                <div className="rounded-2xl bg-white border border-dashed border-slate-300 p-6 text-center text-xs font-bold text-slate-500">
+                  No matching products found.
                 </div>
               ) : (
-                <select
-                  value={selectedProduct.id}
-                  onChange={(e) => handleProductChange(e.target.value)}
-                  className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#FF4800]"
-                >
-                  {ALLMAX_PRODUCTS.map((product) => (
-                    <option key={product.id} value={product.id}>
-                      {product.name} ({product.category})
-                    </option>
-                  ))}
-                </select>
+                filteredProducts.map((product) => {
+                  const isPicked = pickedProductId === product.id;
+                  return (
+                    <button
+                      key={product.id}
+                      type="button"
+                      onClick={() => {
+                        setPickedProductId(product.id);
+                        handleProductChange(product.id);
+                        setShowFilters(false);
+                        setSkuPickerStage('variant-images');
+                      }}
+                      className={`w-full text-left rounded-2xl p-3 transition-all active:scale-[0.99] border flex items-center justify-between gap-3 shadow-sm ${
+                        isPicked
+                          ? 'bg-orange-50/50 border-[#FF4800] ring-1 ring-[#FF4800]/20'
+                          : 'bg-white border-slate-200 hover:border-[#FF4800]/50'
+                      }`}
+                    >
+                      <div className="flex items-center space-x-3 min-w-0 flex-1">
+                        <div className="w-12 h-12 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-center shrink-0 p-1">
+                          {product.svgGraphic ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={product.svgGraphic}
+                              alt={product.name}
+                              className="h-full w-auto object-contain"
+                            />
+                          ) : (
+                            <span className="text-[10px] font-black text-slate-400">SKU</span>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <h3 className="text-xs sm:text-sm font-black text-slate-900 truncate">
+                            {product.name}
+                            {product.shortName && product.shortName !== product.name
+                              ? `: ${product.shortName}`
+                              : ''}
+                          </h3>
+                          <div className="flex items-center space-x-2">
+                            <span className="px-2 py-0.5 rounded-md bg-orange-50 border border-orange-200 text-[9px] font-black text-[#FF4800]">
+                              {product.category}
+                            </span>
+                            {product.specs[0] && (
+                              <span className="text-[10px] font-bold text-slate-500">
+                                {product.specs[0].label}: {product.specs[0].value}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                          isPicked
+                            ? 'bg-[#FF4800] border-[#FF4800] text-white'
+                            : 'bg-white border-slate-300'
+                        }`}
+                      >
+                        {isPicked && <Check className="w-3 h-3 stroke-[3]" />}
+                      </span>
+                    </button>
+                  );
+                })
               )}
+            </div>
+          </div>
+
+          {/* Bottom Docked Clear + Confirm Selection Bar */}
+          <div className="shrink-0 p-3 bg-white border-t border-slate-200 safe-bottom flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setPickedProductId(null);
+                setProductSearchQuery('');
+                setSelectedCategory('All');
+              }}
+              className="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-black text-slate-700 active:scale-95 transition-all"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const targetId = pickedProductId || filteredProducts[0]?.id || selectedProduct.id;
+                setPickedProductId(targetId);
+                handleProductChange(targetId);
+                setShowFilters(false);
+                setSkuPickerStage('variant-images');
+              }}
+              className="flex-1 py-3 px-4 rounded-2xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-xs sm:text-sm tracking-wide shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center space-x-1.5"
+            >
+              <span>Confirm Selection ({pickedProductId ? 1 : 0})</span>
+              <span className="text-base font-bold">→</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* SUB-STEP 1.1B: COUNTRY -> SIZE -> FLAVORS + MULTI-FLAVOR IMAGES   */}
+      {/* ================================================================= */}
+      {subStep === 1 && skuPickerStage === 'variant-images' && (
+        <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3 space-y-2.5">
+            {/* Compact Header + Filter Toggle */}
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <div>
+                <h2 className="text-xs font-black uppercase tracking-wider text-slate-900">
+                  {selectedProduct.name} Images ({matchingVariants.length})
+                </h2>
+                <p className="text-[10px] font-semibold text-slate-500">
+                  Tap an image to select
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowFilters((prev) => !prev)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black border flex items-center space-x-1.5 transition-all active:scale-95 ${
+                  showFilters || selectedSizes.length + selectedFlavors.length > 0
+                    ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300 shadow-sm'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                <span>Filter</span>
+                {selectedSizes.length + selectedFlavors.length > 0 && (
+                  <span className="px-1.5 rounded-full bg-white/20 text-[10px]">
+                    {selectedSizes.length + selectedFlavors.length}
+                  </span>
+                )}
+              </button>
             </div>
 
             {/* Collapsible Filter Panel (Country, Size, Flavors) */}
@@ -1057,67 +1214,24 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                 )}
               </div>
             </div>
-          ) : !selectedMedia ? (
-            /* Choose Record, Upload or Demo Media (with Teleprompter Card) */
-            <div className="flex-1 min-h-0 p-3 overflow-y-auto scrollbar-none space-y-3">
-              {/* Eye-Level Teleprompter Card */}
-              <div className="rounded-2xl bg-white border border-slate-200 p-3 shadow-sm space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-[#FF4800] text-white text-[9px] font-black uppercase tracking-wider whitespace-nowrap">
-                    <Tv className="w-3 h-3 shrink-0" />
-                    <span>EYE-LEVEL TELEPROMPTER</span>
-                  </span>
-                  <span className="text-[10px] font-bold text-slate-400">Ready</span>
-                </div>
+          ) : !selectedMedia && showGalleryPicker ? (
+            /* SELECT VIDEO Gallery Screen (6 Demo Videos + Upload Video) */
+            <div className="flex-1 min-h-0 flex flex-col justify-between p-4 overflow-y-auto scrollbar-none bg-white space-y-4">
+              <div className="space-y-4">
+                <h1 className="text-xl font-black text-slate-900 tracking-tight text-center uppercase pt-1">
+                  SELECT VIDEO
+                </h1>
 
-                <div className="rounded-xl bg-[#F8FAFC] border border-slate-200/80 p-2.5">
-                  <p className="text-xs text-slate-800 leading-relaxed font-semibold">
-                    {renderHighlightedScript(activeHook)}
-                  </p>
-                </div>
-
-                <div className="flex items-center space-x-1.5 text-[10px] font-bold text-slate-500">
-                  <Mic className="w-3 h-3 text-[#FF4800] shrink-0" />
-                  <span className="truncate">Read while recording, or pick a clip below</span>
-                </div>
-              </div>
-
-              {/* Primary Record & Upload Buttons */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  onClick={startCamera}
-                  className="flex items-center justify-center space-x-2 py-3 px-3 rounded-2xl bg-[#FF4800] hover:bg-[#E63E00] active:scale-95 transition-all text-xs font-black text-white shadow-md shadow-orange-500/25"
-                >
-                  <Camera className="w-4 h-4" />
-                  <span>Record Video</span>
-                </button>
-
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex items-center justify-center space-x-2 py-3 px-3 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 active:scale-95 transition-all text-xs font-black text-slate-800 shadow-sm"
-                >
-                  <FolderOpen className="w-4 h-4 text-[#FF4800]" />
-                  <span>Upload Gallery</span>
-                </button>
-              </div>
-
-              {/* 1-Tap Demo Videos Section */}
-              <div className="space-y-2 pb-2">
-                <div className="flex items-center justify-between px-0.5">
-                  <span className="text-xs font-black text-slate-900">
-                    Or Try 1-Tap Demo Videos
-                  </span>
-                  <span className="text-[10px] font-black text-[#FF4800] uppercase">
-                    {demoVideos.length} Clips Ready
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2.5">
                   {demoVideos.map((item) => (
                     <button
                       key={item.id}
-                      onClick={() => onMediaSelected(item)}
-                      className="relative w-full aspect-[9/13] rounded-xl overflow-hidden bg-slate-900 border border-slate-200 shadow-sm group active:scale-95 transition-transform"
+                      type="button"
+                      onClick={() => {
+                        setShowGalleryPicker(false);
+                        onMediaSelected(item);
+                      }}
+                      className="relative w-full aspect-[9/13] rounded-2xl overflow-hidden bg-slate-900 border border-slate-200 shadow-sm group active:scale-95 transition-transform"
                     >
                       {item.thumbnail ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
@@ -1143,13 +1257,74 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                         )}
                       </div>
 
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent flex items-end p-1.5">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent flex items-end p-2">
                         <span className="text-[9px] font-black text-white leading-tight line-clamp-2 text-left">
                           {item.name}
                         </span>
                       </div>
                     </button>
                   ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full py-4 px-5 rounded-2xl bg-[#F8FAFC] hover:bg-orange-50/60 border-2 border-slate-300 hover:border-[#FF4800] text-slate-900 flex items-center justify-between gap-4 shadow-sm active:scale-[0.98] transition-all"
+              >
+                <span className="text-sm font-black uppercase tracking-wider text-left leading-tight">
+                  Upload
+                  <br />
+                  Video
+                </span>
+                <div className="w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center shadow-sm shrink-0">
+                  <Upload className="w-5 h-5 text-[#FF4800] stroke-[2.5]" />
+                </div>
+              </button>
+            </div>
+          ) : !selectedMedia ? (
+            /* Clean Simple Add Video Screen: Record Video or Select From Gallery */
+            <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-6 bg-white">
+              <div className="w-full max-w-xs space-y-8 text-center">
+                <div className="space-y-1.5">
+                  <h1 className="text-2xl font-black text-slate-900 tracking-tight">
+                    Add Video
+                  </h1>
+                  <p className="text-xs font-medium text-slate-500">
+                    Record a new clip or choose from your gallery
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    onClick={startCamera}
+                    className="rounded-3xl bg-[#F8FAFC] hover:bg-orange-50/60 border-2 border-slate-200 hover:border-[#FF4800] p-5 shadow-sm flex flex-col items-center justify-center space-y-3.5 active:scale-95 transition-all"
+                  >
+                    <span className="text-[11px] font-black uppercase tracking-wider text-[#FF4800] leading-tight">
+                      Record
+                      <br />
+                      Video
+                    </span>
+                    <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm">
+                      <Video className="w-8 h-8 text-slate-900 fill-slate-900" />
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowGalleryPicker(true)}
+                    className="rounded-3xl bg-[#F8FAFC] hover:bg-orange-50/60 border-2 border-slate-200 hover:border-[#FF4800] p-5 shadow-sm flex flex-col items-center justify-center space-y-3.5 active:scale-95 transition-all"
+                  >
+                    <span className="text-[11px] font-black uppercase tracking-wider text-[#FF4800] leading-tight">
+                      Select From
+                      <br />
+                      Gallery
+                    </span>
+                    <div className="w-14 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center shadow-sm">
+                      <Clapperboard className="w-8 h-8 text-slate-900" />
+                    </div>
+                  </button>
                 </div>
               </div>
             </div>
