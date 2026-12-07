@@ -48,6 +48,8 @@ interface MediaCaptureStepProps {
   selectedHook: SearchIntentHook | null;
   onSelectHook: (hook: SearchIntentHook) => void;
   promoCode?: string;
+  initialSubStep?: 1 | 2 | 3;
+  initialHookStage?: 'select-hook' | 'position-hook';
   onProceedToStudio: () => void;
   onGoHome?: () => void;
 }
@@ -60,15 +62,27 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
   selectedHook,
   onSelectHook,
   promoCode = 'ALEX15 • 20% OFF',
+  initialSubStep = 1,
+  initialHookStage = 'select-hook',
   onProceedToStudio,
   onGoHome,
 }) => {
-  // Sub-step state within Step 1 (Create): 1 = SKU, 2 = Hook, 3 = Clip
-  const [subStep, setSubStep] = useState<1 | 2 | 3>(selectedMedia ? 3 : 1);
+  // Sub-step state within Step 1 (Create): 1 = Clip, 2 = SKU, 3 = Hook
+  const [subStep, setSubStep] = useState<1 | 2 | 3>(initialSubStep);
   const [showGalleryPicker, setShowGalleryPicker] = useState<boolean>(false);
-  const [skuPickerStage, setSkuPickerStage] = useState<'product-list' | 'variant-images'>(
-    'product-list'
-  );
+  const [skuPickerStage, setSkuPickerStage] = useState<
+    'product-list' | 'variant-images' | 'overlay-preview'
+  >(initialSubStep === 3 ? 'overlay-preview' : 'product-list');
+  const [hookStage, setHookStage] = useState<'select-hook' | 'position-hook'>(initialHookStage);
+  const [hookX, setHookX] = useState<number>(selectedProduct.hookX ?? 50);
+  const [hookY, setHookY] = useState<number>(selectedProduct.hookY ?? 16);
+  const [isDraggingHook, setIsDraggingHook] = useState<boolean>(false);
+  const hookPreviewRef = useRef<HTMLDivElement | null>(null);
+  const [overlayX, setOverlayX] = useState<number>(selectedProduct.overlayX ?? 18);
+  const [overlayY, setOverlayY] = useState<number>(selectedProduct.overlayY ?? 78);
+  const [overlayScale, setOverlayScale] = useState<number>(selectedProduct.overlayScale ?? 0.5);
+  const [isDraggingOverlay, setIsDraggingOverlay] = useState<boolean>(false);
+  const overlayPreviewRef = useRef<HTMLDivElement | null>(null);
   const [productSearchQuery, setProductSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [pickedProductId, setPickedProductId] = useState<string | null>(null);
@@ -456,17 +470,25 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
       stopCameraStream();
       return;
     }
-    if (subStep === 3 && showGalleryPicker && !selectedMedia) {
+    if (subStep === 1 && showGalleryPicker && !selectedMedia) {
       setShowGalleryPicker(false);
       return;
     }
     if (subStep === 3) {
-      setSubStep(2);
+      if (hookStage === 'position-hook') {
+        setHookStage('select-hook');
+      } else {
+        setSubStep(2);
+        setSkuPickerStage('overlay-preview');
+      }
     } else if (subStep === 2) {
-      setSubStep(1);
-      setSkuPickerStage('variant-images');
-    } else if (subStep === 1 && skuPickerStage === 'variant-images') {
-      setSkuPickerStage('product-list');
+      if (skuPickerStage === 'overlay-preview') {
+        setSkuPickerStage('variant-images');
+      } else if (skuPickerStage === 'variant-images') {
+        setSkuPickerStage('product-list');
+      } else {
+        setSubStep(1);
+      }
     } else if (onGoHome) {
       onGoHome();
     }
@@ -486,15 +508,6 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
       </>
     );
   };
-
-  const subStepTitle =
-    subStep === 1
-      ? skuPickerStage === 'product-list'
-        ? '1.1 • Select Product'
-        : '1.1 • Select Image'
-      : subStep === 2
-        ? '1.2 • Select Hook'
-        : '1.3 • Add Video';
 
   return (
     <div className="h-full flex flex-col bg-[#F8FAFC] overflow-hidden select-none">
@@ -521,25 +534,86 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center justify-between text-[10px] font-black tracking-wider">
-          <button
-            onClick={handleSubBack}
-            className="flex items-center space-x-0.5 text-slate-600 hover:text-slate-900 active:scale-95 py-0.5"
-          >
-            <ChevronLeft className="w-3.5 h-3.5 stroke-[3]" />
-            <span>Back</span>
-          </button>
-
-          <span className="text-slate-500 uppercase truncate px-2">{subStepTitle}</span>
-
-          <span className="text-[#FF4800] uppercase shrink-0">{selectedProduct.shortName}</span>
+        {/* Step 1 Sub-Step Progress Bar */}
+        <div className="grid grid-cols-3 gap-1.5 pt-0.5">
+          {[
+            {
+              step: 1 as const,
+              label: 'Upload Video',
+              fill: subStep > 1 ? '100%' : subStep === 1 ? (selectedMedia ? '100%' : '50%') : '0%',
+            },
+            {
+              step: 2 as const,
+              label: 'Product Image',
+              fill:
+                subStep > 2
+                  ? '100%'
+                  : subStep === 2
+                    ? skuPickerStage === 'product-list'
+                      ? '33%'
+                      : skuPickerStage === 'variant-images'
+                        ? '66%'
+                        : '100%'
+                    : '0%',
+            },
+            {
+              step: 3 as const,
+              label: 'Hook',
+              fill: subStep === 3 ? (hookStage === 'select-hook' ? '50%' : '100%') : '0%',
+            },
+          ].map((item) => {
+            const isDone = subStep > item.step;
+            const isActive = subStep === item.step;
+            return (
+              <button
+                key={item.step}
+                type="button"
+                disabled={item.step > subStep}
+                onClick={() => {
+                  if (item.step < subStep) {
+                    if (item.step === 1) {
+                      setSubStep(1);
+                    } else if (item.step === 2) {
+                      setSubStep(2);
+                      setSkuPickerStage('overlay-preview');
+                    }
+                  }
+                }}
+                className={`text-left space-y-1 ${item.step < subStep ? 'cursor-pointer' : 'cursor-default'}`}
+              >
+                <div className="flex items-center justify-between gap-1 px-0.5">
+                  <span
+                    className={`text-[9px] truncate ${
+                      isActive
+                        ? 'font-black text-[#FF4800]'
+                        : isDone
+                          ? 'font-bold text-slate-700'
+                          : 'font-semibold text-slate-400'
+                    }`}
+                  >
+                    {isDone ? '✓ ' : `${item.step}. `}
+                    {item.label}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    style={{ width: item.fill }}
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isDone || isActive ? 'bg-[#FF4800]' : 'bg-transparent'
+                    }`}
+                  />
+                </div>
+              </button>
+            );
+          })}
         </div>
+
       </div>
 
       {/* ================================================================= */}
-      {/* SUB-STEP 1.1A: WHITE-THEME PRODUCT LIST                           */}
+      {/* SUB-STEP 1.2A: WHITE-THEME PRODUCT LIST                           */}
       {/* ================================================================= */}
-      {subStep === 1 && skuPickerStage === 'product-list' && (
+      {subStep === 2 && skuPickerStage === 'product-list' && (
         <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden bg-[#F8FAFC]">
           <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3.5 space-y-3">
             {/* Title + Selected Count */}
@@ -619,19 +693,19 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                         setShowFilters(false);
                         setSkuPickerStage('variant-images');
                       }}
-                      className={`w-full text-left rounded-2xl p-3 transition-all active:scale-[0.99] border flex items-center justify-between gap-3 shadow-sm ${
+                      className={`w-full text-left rounded-2xl p-3 transition-all active:translate-y-[1px] active:scale-[0.99] border-2 border-b-[3px] flex items-center justify-between gap-2.5 ${
                         isPicked
-                          ? 'bg-orange-50/50 border-[#FF4800] ring-1 ring-[#FF4800]/20'
-                          : 'bg-white border-slate-200 hover:border-[#FF4800]/50'
+                          ? 'bg-gradient-to-r from-orange-50 via-white to-orange-50/40 border-[#FF4800] border-b-[#E63E00] shadow-md shadow-orange-500/15'
+                          : 'bg-white border-slate-200 border-b-slate-300 hover:border-[#FF4800]/60 hover:bg-orange-50/20 shadow-sm hover:shadow-md'
                       }`}
                     >
-                      <div className="flex items-center space-x-3 min-w-0 flex-1">
-                        <div className="w-12 h-12 rounded-xl bg-[#F8FAFC] border border-slate-200 flex items-center justify-center shrink-0 p-1">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className="w-14 h-14 rounded-xl bg-[#F8FAFC] border border-slate-200/90 flex items-center justify-center shrink-0 p-1.5 shadow-inner">
                           {product.svgGraphic ? (
                             /* eslint-disable-next-line @next/next/no-img-element */
                             <img
                               src={product.svgGraphic}
-                              alt={product.name}
+                              alt={product.shortName || product.name}
                               className="h-full w-auto object-contain"
                             />
                           ) : (
@@ -639,19 +713,16 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                           )}
                         </div>
 
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <h3 className="text-xs sm:text-sm font-black text-slate-900 truncate">
-                            {product.name}
-                            {product.shortName && product.shortName !== product.name
-                              ? `: ${product.shortName}`
-                              : ''}
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <h3 className="text-[13px] sm:text-sm font-black text-slate-900 leading-snug break-words">
+                            {product.shortName || product.name}
                           </h3>
-                          <div className="flex items-center space-x-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="px-2 py-0.5 rounded-md bg-orange-50 border border-orange-200 text-[9px] font-black text-[#FF4800]">
                               {product.category}
                             </span>
                             {product.specs[0] && (
-                              <span className="text-[10px] font-bold text-slate-500">
+                              <span className="text-[10px] font-bold text-slate-600">
                                 {product.specs[0].label}: {product.specs[0].value}
                               </span>
                             )}
@@ -660,13 +731,20 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                       </div>
 
                       <span
-                        className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                        className={`px-2.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider shrink-0 flex items-center gap-1 transition-colors ${
                           isPicked
-                            ? 'bg-[#FF4800] border-[#FF4800] text-white'
-                            : 'bg-white border-slate-300'
+                            ? 'bg-[#FF4800] text-white shadow-sm shadow-orange-500/25'
+                            : 'bg-slate-100 border border-slate-200 text-slate-700'
                         }`}
                       >
-                        {isPicked && <Check className="w-3 h-3 stroke-[3]" />}
+                        {isPicked ? (
+                          <>
+                            <span>Selected</span>
+                            <Check className="w-3 h-3 stroke-[3]" />
+                          </>
+                        ) : (
+                          <span>Select →</span>
+                        )}
                       </span>
                     </button>
                   );
@@ -675,18 +753,15 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
             </div>
           </div>
 
-          {/* Bottom Docked Clear + Confirm Selection Bar */}
+          {/* Bottom Docked Back + Confirm Selection Bar */}
           <div className="shrink-0 p-3 bg-white border-t border-slate-200 safe-bottom flex items-center gap-2">
             <button
               type="button"
-              onClick={() => {
-                setPickedProductId(null);
-                setProductSearchQuery('');
-                setSelectedCategory('All');
-              }}
-              className="px-4 py-3 rounded-2xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-black text-slate-700 active:scale-95 transition-all"
+              onClick={handleSubBack}
+              className="h-11 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-700 active:scale-95 transition-all flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
             >
-              Clear
+              <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Back</span>
             </button>
             <button
               type="button"
@@ -697,19 +772,19 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                 setShowFilters(false);
                 setSkuPickerStage('variant-images');
               }}
-              className="flex-1 py-3 px-4 rounded-2xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-xs sm:text-sm tracking-wide shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center space-x-1.5"
+              className="flex-1 min-w-0 h-11 px-3 rounded-xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-[11px] uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <span>Confirm Selection ({pickedProductId ? 1 : 0})</span>
-              <span className="text-base font-bold">→</span>
+              <span>Confirm ({pickedProductId ? 1 : 0})</span>
+              <span className="text-sm font-bold">→</span>
             </button>
           </div>
         </div>
       )}
 
       {/* ================================================================= */}
-      {/* SUB-STEP 1.1B: COUNTRY -> SIZE -> FLAVORS + MULTI-FLAVOR IMAGES   */}
+      {/* SUB-STEP 1.2B: COUNTRY -> SIZE -> FLAVORS + MULTI-FLAVOR IMAGES   */}
       {/* ================================================================= */}
-      {subStep === 1 && skuPickerStage === 'variant-images' && (
+      {subStep === 2 && skuPickerStage === 'variant-images' && (
         <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3 space-y-2.5">
             {/* Compact Header + Filter Toggle */}
@@ -965,25 +1040,263 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
           </div>
 
           {/* Bottom Docked CTA */}
-          <div className="shrink-0 p-3 bg-white border-t border-slate-200 safe-bottom">
+          <div className="shrink-0 p-3 bg-white border-t border-slate-200 safe-bottom flex items-center gap-2">
             <button
-              onClick={() => setSubStep(2)}
-              className="w-full py-3.5 px-4 rounded-2xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center space-x-1.5"
+              type="button"
+              onClick={handleSubBack}
+              className="h-11 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-700 active:scale-95 transition-all flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
             >
-              <span>NEXT: SELECT SEARCH HOOK</span>
-              <span className="text-base font-bold">→</span>
+              <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Back</span>
+            </button>
+            <button
+              onClick={() => {
+                onSelectProduct({
+                  ...selectedProduct,
+                  overlayX,
+                  overlayY,
+                  overlayScale,
+                });
+                setSkuPickerStage('overlay-preview');
+              }}
+              className="flex-1 min-w-0 h-11 px-3 rounded-xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-[11px] uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <span>NEXT: POSITION ON VIDEO</span>
+              <span className="text-sm font-bold">→</span>
             </button>
           </div>
         </div>
       )}
 
       {/* ================================================================= */}
-      {/* SUB-STEP 1.2: SELECT SEARCH-INTENT HOOK                           */}
+      {/* SUB-STEP 1.2C: VIDEO + PRODUCT OVERLAY PREVIEW (DRAG & CORNERS)   */}
       {/* ================================================================= */}
-      {subStep === 2 && (
-        <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+      {subStep === 2 && skuPickerStage === 'overlay-preview' && (
+        <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden bg-[#F8FAFC]">
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-between p-3 gap-2.5 overflow-y-auto scrollbar-none">
+            {/* Live 9:16 Video Preview with Direct Finger-Draggable Product */}
+            <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+              <div
+                ref={overlayPreviewRef}
+                onPointerMove={(e) => {
+                  if (!isDraggingOverlay || !overlayPreviewRef.current) return;
+                  const rect = overlayPreviewRef.current.getBoundingClientRect();
+                  const nx = Math.max(14, Math.min(86, ((e.clientX - rect.left) / rect.width) * 100));
+                  const ny = Math.max(16, Math.min(84, ((e.clientY - rect.top) / rect.height) * 100));
+                  setOverlayX(+nx.toFixed(1));
+                  setOverlayY(+ny.toFixed(1));
+                }}
+                onPointerUp={() => {
+                  if (!isDraggingOverlay) return;
+                  setIsDraggingOverlay(false);
+                  onSelectProduct({ ...selectedProduct, overlayX, overlayY, overlayScale });
+                }}
+                onPointerCancel={() => setIsDraggingOverlay(false)}
+                className="relative h-full aspect-[9/16] max-h-[48vh] w-auto max-w-full bg-black rounded-3xl overflow-hidden shadow-xl border-2 border-slate-200 touch-none"
+              >
+                {selectedMedia?.type === 'video' ? (
+                  <video
+                    key={selectedMedia.url}
+                    src={selectedMedia.url}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover pointer-events-none"
+                  />
+                ) : selectedMedia?.url ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={selectedMedia.url}
+                    alt="Video preview"
+                    className="w-full h-full object-cover pointer-events-none"
+                  />
+                ) : null}
+
+                {/* Subtle Drag Hint Pill */}
+                <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-black/65 backdrop-blur-sm border border-white/15 text-[9px] font-bold text-white whitespace-nowrap">
+                  Drag product with finger to move
+                </div>
+
+                {/* Direct Finger-Draggable Product Tub Overlay */}
+                {selectedProduct.svgGraphic && (
+                  <div
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      overlayPreviewRef.current?.setPointerCapture(e.pointerId);
+                      setIsDraggingOverlay(true);
+                    }}
+                    style={{
+                      left: `${overlayX}%`,
+                      top: `${overlayY}%`,
+                      width: '120px',
+                      transform: `translate(-50%, -50%) scale(${overlayScale})`,
+                    }}
+                    className={`absolute z-20 select-none touch-none cursor-grab active:cursor-grabbing transition-shadow ${
+                      isDraggingOverlay ? 'ring-2 ring-[#FF4800] rounded-2xl' : ''
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={selectedProduct.svgGraphic}
+                      alt={selectedProduct.name}
+                      draggable={false}
+                      className="w-full h-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.65)] pointer-events-none"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* All Corner Position Presets + Size Adjust + Reset */}
+            <div className="w-full rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-700">
+                  Corner Position
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const defX = 18;
+                    const defY = 78;
+                    const defScale = 0.5;
+                    setOverlayX(defX);
+                    setOverlayY(defY);
+                    setOverlayScale(defScale);
+                    onSelectProduct({
+                      ...selectedProduct,
+                      overlayX: defX,
+                      overlayY: defY,
+                      overlayScale: defScale,
+                    });
+                  }}
+                  className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[10px] font-black text-slate-700 active:scale-95 transition-all"
+                  title="Reset to default position and size"
+                >
+                  <RefreshCw className="w-3 h-3 text-[#FF4800]" />
+                  <span>Reset</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-5 gap-1.5">
+                {[
+                  { label: 'Top-L', x: 18, y: 20 },
+                  { label: 'Top-R', x: 82, y: 20 },
+                  { label: 'Center', x: 50, y: 50 },
+                  { label: 'Bot-L', x: 18, y: 78 },
+                  { label: 'Bot-R', x: 82, y: 78 },
+                ].map((pos) => {
+                  const active = Math.abs(overlayX - pos.x) < 4 && Math.abs(overlayY - pos.y) < 4;
+                  return (
+                    <button
+                      key={pos.label}
+                      type="button"
+                      onClick={() => {
+                        setOverlayX(pos.x);
+                        setOverlayY(pos.y);
+                        onSelectProduct({
+                          ...selectedProduct,
+                          overlayX: pos.x,
+                          overlayY: pos.y,
+                          overlayScale,
+                        });
+                      }}
+                      className={`py-1.5 px-1 rounded-xl text-[10px] font-black border text-center transition-all active:scale-95 ${
+                        active
+                          ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
+                          : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      {pos.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Product Size Adjust Row */}
+              <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 shrink-0">
+                  Product Size
+                </span>
+                <div className="flex items-center space-x-2 flex-1 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextScale = Math.max(0.3, +(overlayScale - 0.05).toFixed(2));
+                      setOverlayScale(nextScale);
+                      onSelectProduct({ ...selectedProduct, overlayX, overlayY, overlayScale: nextScale });
+                    }}
+                    className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
+                    title="Decrease Product Size"
+                  >
+                    -
+                  </button>
+                  <input
+                    type="range"
+                    min={0.3}
+                    max={0.85}
+                    step={0.02}
+                    value={overlayScale}
+                    onChange={(e) => {
+                      const nextScale = +parseFloat(e.target.value).toFixed(2);
+                      setOverlayScale(nextScale);
+                      onSelectProduct({ ...selectedProduct, overlayX, overlayY, overlayScale: nextScale });
+                    }}
+                    className="w-full max-w-[110px] accent-[#FF4800] cursor-pointer"
+                    aria-label="Product Size"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextScale = Math.min(0.85, +(overlayScale + 0.05).toFixed(2));
+                      setOverlayScale(nextScale);
+                      onSelectProduct({ ...selectedProduct, overlayX, overlayY, overlayScale: nextScale });
+                    }}
+                    className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
+                    title="Increase Product Size"
+                  >
+                    +
+                  </button>
+                  <span className="text-[10px] font-mono font-bold text-slate-600 w-8 text-right shrink-0">
+                    {Math.round(overlayScale * 100)}%
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Docked CTA */}
+          <div className="shrink-0 p-3 bg-white border-t border-slate-200 safe-bottom flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSubBack}
+              className="h-11 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-700 active:scale-95 transition-all flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Back</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onSelectProduct({ ...selectedProduct, overlayX, overlayY, overlayScale });
+                setSubStep(3);
+              }}
+              className="flex-1 min-w-0 h-11 px-3 rounded-xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-[11px] uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <span>NEXT: SELECT SEARCH HOOK</span>
+              <span className="text-sm font-bold">→</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* SUB-STEP 1.3A: SELECT SEARCH-INTENT HOOK                          */}
+      {/* ================================================================= */}
+      {subStep === 3 && hookStage === 'select-hook' && (
+        <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden bg-[#F8FAFC]">
           <div className="flex-1 min-h-0 overflow-y-auto scrollbar-none p-3.5 space-y-3">
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <span className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-sky-50 border border-sky-200 text-[10px] font-bold text-sky-700">
                 <TrendingUp className="w-3 h-3" />
                 <span>AI Search &amp; GEO Signal</span>
@@ -1007,36 +1320,43 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                     onClick={() => onSelectHook(hook)}
                     className={`w-full text-left rounded-2xl p-3.5 transition-all active:scale-[0.99] border-2 space-y-2.5 ${
                       isSelected
-                        ? 'bg-orange-50/40 border-[#FF4800] shadow-md shadow-orange-500/10'
+                        ? 'bg-white border-[#FF4800] shadow-md shadow-orange-500/10'
                         : 'bg-white border-slate-200 hover:border-slate-300 shadow-sm'
                     }`}
                   >
-                    {/* Query Row + Selection Pill */}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-sky-50 border border-sky-200/80 text-[10px] font-bold text-sky-700 min-w-0">
-                        <Search className="w-3 h-3 shrink-0" />
-                        <span className="truncate">&ldquo;{hook.query}&rdquo;</span>
+                    {/* Header Row: Radio + Hook Title + Selected Badge */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start space-x-2 min-w-0">
+                        <span
+                          className={`mt-0.5 w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                            isSelected
+                              ? 'bg-[#FF4800] border-[#FF4800] text-white'
+                              : 'bg-white border-slate-300'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-2.5 h-2.5 stroke-[3]" />}
+                        </span>
+                        <h3 className="text-xs sm:text-sm font-black text-slate-900 tracking-tight leading-snug">
+                          {hook.title}
+                        </h3>
                       </div>
 
-                      {isSelected ? (
-                        <span className="shrink-0 px-2 py-0.5 rounded-md bg-[#FF4800] text-white text-[9px] font-black uppercase tracking-wider">
+                      {isSelected && (
+                        <span className="shrink-0 px-2 py-0.5 rounded-full bg-orange-50 border border-[#FF4800]/30 text-[#FF4800] text-[9px] font-black uppercase tracking-wider">
                           Selected
-                        </span>
-                      ) : (
-                        <span className="shrink-0 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-bold uppercase tracking-wider">
-                          Select
                         </span>
                       )}
                     </div>
 
-                    {/* Hook Title */}
-                    <h3 className="text-sm font-black text-slate-900 tracking-tight leading-snug">
-                      {hook.title}
-                    </h3>
+                    {/* Full Search Query */}
+                    <div className="flex items-start gap-1.5 text-[11px] font-semibold text-sky-700 leading-snug bg-sky-50/70 border border-sky-100 rounded-xl px-2.5 py-1.5">
+                      <Search className="w-3 h-3 shrink-0 mt-0.5 text-sky-600" />
+                      <span>&ldquo;{hook.query}&rdquo;</span>
+                    </div>
 
-                    {/* Teleprompter Script Preview Box */}
-                    <div className="rounded-xl bg-[#F8FAFC] border border-slate-200/80 p-3 text-xs text-slate-700 leading-relaxed font-medium">
-                      &ldquo;{hook.script}&rdquo;
+                    {/* Clean Left-Accented Script Quote */}
+                    <div className="border-l-2 border-[#FF4800]/60 pl-3 py-0.5 text-xs text-slate-600 leading-relaxed font-medium">
+                      {renderHighlightedScript(hook)}
                     </div>
                   </button>
                 );
@@ -1045,22 +1365,200 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
           </div>
 
           {/* Bottom Docked CTA */}
-          <div className="shrink-0 p-3 bg-white border-t border-slate-200 safe-bottom">
+          <div className="shrink-0 p-3 bg-white border-t border-slate-200 safe-bottom flex items-center gap-2">
             <button
-              onClick={() => setSubStep(3)}
-              className="w-full py-3.5 px-4 rounded-2xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center space-x-1.5"
+              type="button"
+              onClick={handleSubBack}
+              className="h-11 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-700 active:scale-95 transition-all flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
             >
-              <span>NEXT: RECORD OR CHOOSE CLIP</span>
-              <span className="text-base font-bold">→</span>
+              <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Back</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setHookStage('position-hook')}
+              className="flex-1 min-w-0 h-11 px-3 rounded-xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-[11px] uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <span>NEXT: POSITION IN PREVIEW</span>
+              <span className="text-sm font-bold">→</span>
             </button>
           </div>
         </div>
       )}
 
       {/* ================================================================= */}
-      {/* SUB-STEP 1.3: RECORD, UPLOAD OR DEMO CLIP (WITH TELEPROMPTER)     */}
+      {/* SUB-STEP 1.3B: POSITION HOOK IN PREVIEW (WITH PRODUCT OVERLAY)    */}
       {/* ================================================================= */}
-      {subStep === 3 && (
+      {subStep === 3 && hookStage === 'position-hook' && (
+        <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden bg-[#F8FAFC]">
+          <div className="flex-1 min-h-0 flex flex-col items-center justify-between p-3 gap-2.5 overflow-y-auto scrollbar-none">
+            {/* Live 9:16 Video Preview with Selected Product (at its position & size) + Draggable Hook */}
+            <div className="flex-1 min-h-0 w-full flex items-center justify-center">
+              <div
+                ref={hookPreviewRef}
+                onPointerMove={(e) => {
+                  if (!isDraggingHook || !hookPreviewRef.current) return;
+                  const rect = hookPreviewRef.current.getBoundingClientRect();
+                  const nx = Math.max(20, Math.min(80, ((e.clientX - rect.left) / rect.width) * 100));
+                  const ny = Math.max(12, Math.min(86, ((e.clientY - rect.top) / rect.height) * 100));
+                  setHookX(+nx.toFixed(1));
+                  setHookY(+ny.toFixed(1));
+                }}
+                onPointerUp={() => setIsDraggingHook(false)}
+                onPointerCancel={() => setIsDraggingHook(false)}
+                className="relative h-full aspect-[9/16] max-h-[48vh] w-auto max-w-full bg-black rounded-3xl overflow-hidden shadow-xl border-2 border-slate-200 touch-none"
+              >
+                {selectedMedia?.type === 'video' ? (
+                  <video
+                    key={selectedMedia.url}
+                    src={selectedMedia.url}
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover pointer-events-none"
+                  />
+                ) : selectedMedia?.url ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={selectedMedia.url}
+                    alt="Video preview"
+                    className="w-full h-full object-cover pointer-events-none"
+                  />
+                ) : null}
+
+                {/* Selected Product at Selected Position & Size */}
+                {selectedProduct.svgGraphic && (
+                  <div
+                    style={{
+                      left: `${overlayX}%`,
+                      top: `${overlayY}%`,
+                      width: '120px',
+                      transform: `translate(-50%, -50%) scale(${overlayScale})`,
+                    }}
+                    className="pointer-events-none absolute z-10 select-none"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={selectedProduct.svgGraphic}
+                      alt={selectedProduct.name}
+                      draggable={false}
+                      className="w-full h-auto object-contain drop-shadow-[0_12px_22px_rgba(0,0,0,0.65)]"
+                    />
+                  </div>
+                )}
+
+                {/* Draggable Hook Banner Overlay */}
+                <div
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    hookPreviewRef.current?.setPointerCapture(e.pointerId);
+                    setIsDraggingHook(true);
+                  }}
+                  style={{
+                    left: `${hookX}%`,
+                    top: `${hookY}%`,
+                    transform: 'translate(-50%, -50%)',
+                  }}
+                  className={`absolute z-20 w-[88%] select-none touch-none cursor-grab active:cursor-grabbing rounded-xl bg-white/95 backdrop-blur-md border-b-[3px] border-[#FF4800] px-3 py-2 text-center shadow-xl ${
+                    isDraggingHook ? 'ring-2 ring-[#FF4800]' : ''
+                  }`}
+                >
+                  <p className="text-[7px] sm:text-[8px] font-black text-[#FF4800] uppercase tracking-widest mb-0.5">
+                    SEARCH-QUERY OCR BANNER
+                  </p>
+                  <p className="text-[11px] sm:text-xs font-black text-slate-900 uppercase tracking-tight leading-tight break-words">
+                    {activeHook.title}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Hook Position Controls */}
+            <div className="w-full rounded-2xl bg-white border border-slate-200 p-2.5 shadow-sm space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-700">
+                  Hook Position
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHookX(50);
+                    setHookY(16);
+                  }}
+                  className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[10px] font-black text-slate-700 active:scale-95 transition-all"
+                >
+                  <RefreshCw className="w-3 h-3 text-[#FF4800]" />
+                  <span>Reset</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-4 gap-1.5">
+                {[
+                  { label: 'Top', x: 50, y: 16 },
+                  { label: 'Upper-Mid', x: 50, y: 34 },
+                  { label: 'Center', x: 50, y: 50 },
+                  { label: 'Bottom', x: 50, y: 80 },
+                ].map((pos) => {
+                  const active = Math.abs(hookY - pos.y) < 5;
+                  return (
+                    <button
+                      key={pos.label}
+                      type="button"
+                      onClick={() => {
+                        setHookX(pos.x);
+                        setHookY(pos.y);
+                      }}
+                      className={`py-1.5 px-1 rounded-xl text-[10px] font-black border text-center transition-all active:scale-95 ${
+                        active
+                          ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
+                          : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      {pos.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Bottom Docked CTA */}
+          <div className="shrink-0 p-3 bg-white border-t border-slate-200 safe-bottom flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleSubBack}
+              className="h-11 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-700 active:scale-95 transition-all flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
+            >
+              <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+              <span>Back</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onSelectProduct({
+                  ...selectedProduct,
+                  overlayX,
+                  overlayY,
+                  overlayScale,
+                  hookX,
+                  hookY,
+                });
+                onProceedToStudio();
+              }}
+              className="flex-1 min-w-0 h-11 px-3 rounded-xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-[11px] uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <span>NEXT: PACKAGE (STEP 2)</span>
+              <span className="text-sm font-bold">→</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* SUB-STEP 1.1: RECORD, UPLOAD OR DEMO CLIP                         */}
+      {/* ================================================================= */}
+      {subStep === 1 && (
         <>
           {showCamera ? (
             /* Live 9:16 Camera Recording with Eye-Level Teleprompter Overlay */
@@ -1404,13 +1902,23 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                   </button>
                 </div>
 
-                <button
-                  onClick={onProceedToStudio}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center space-x-1.5"
-                >
-                  <span>NEXT: PACKAGE (STEP 2)</span>
-                  <span className="text-base font-bold">→</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSubBack}
+                    className="h-11 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-700 active:scale-95 transition-all flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Back</span>
+                  </button>
+                  <button
+                    onClick={() => setSubStep(2)}
+                    className="flex-1 min-w-0 h-11 px-3 rounded-xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-[11px] uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <span>NEXT: SELECT PRODUCT</span>
+                    <span className="text-sm font-bold">→</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}

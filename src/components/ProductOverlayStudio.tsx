@@ -30,6 +30,7 @@ import {
   Copy,
   Check,
   ArrowRight,
+  ChevronLeft,
   QrCode,
   Flame,
   ShieldCheck,
@@ -81,8 +82,8 @@ export const ProductOverlayStudio = forwardRef<
     const [copiedAlt, setCopiedAlt] = useState<boolean>(false);
     const [qrDataUrl, setQrDataUrl] = useState<string>('');
     const [animKey, setAnimKey] = useState<number>(0);
-    const [showDiscount, setShowDiscount] = useState<boolean>(true);
-    const [showSubtitles, setShowSubtitles] = useState<boolean>(true);
+    const [showDiscount, setShowDiscount] = useState<boolean>(false);
+    const [showSubtitles, setShowSubtitles] = useState<boolean>(false);
     const [selectedPromoCode, setSelectedPromoCode] = useState<string>(promoCode);
 
     const discountOptions = ['10% OFF', '15% OFF', '20% OFF', '25% OFF', 'FREE SHAKER', 'BOGO 50%'];
@@ -141,9 +142,9 @@ export const ProductOverlayStudio = forwardRef<
 
     const [config, setConfig] = useState<OverlayConfig>({
       productId: (initialProduct || ALLMAX_PRODUCTS[0] || EMPTY_PRODUCT_FALLBACK).id,
-      x: 17,
-      y: 76,
-      scale: 0.50,
+      x: initialProduct?.overlayX ?? 17,
+      y: initialProduct?.overlayY ?? 76,
+      scale: initialProduct?.overlayScale ?? 0.50,
       rotation: 0,
       opacity: 1.0,
       hasDropShadow: true,
@@ -167,17 +168,26 @@ export const ProductOverlayStudio = forwardRef<
       }));
     }, [showDiscount, selectedPromoCode, showSubtitles, subtitleText]);
 
-    const [isDragging, setIsDragging] = useState<boolean>(false);
+    const hookPos = {
+      x: initialProduct?.hookX ?? 50,
+      y: initialProduct?.hookY ?? 16,
+    };
+    const [promoPos, setPromoPos] = useState<{ x: number; y: number }>({ x: 50, y: 84 });
+    const [subtitlePos, setSubtitlePos] = useState<{ x: number; y: number }>({ x: 50, y: 48 });
+
+    const [dragTarget, setDragTarget] = useState<'promo' | 'subtitle' | null>(null);
     const dragStartRef = useRef<{
       clientX: number;
       clientY: number;
       startX: number;
       startY: number;
+      target: 'promo' | 'subtitle';
     }>({
       clientX: 0,
       clientY: 0,
       startX: 0,
       startY: 0,
+      target: 'promo',
     });
 
     const [isRendering, setIsRendering] = useState<boolean>(false);
@@ -185,35 +195,42 @@ export const ProductOverlayStudio = forwardRef<
     const [renderStatus, setRenderStatus] = useState<string>('');
     const [renderError, setRenderError] = useState<string | null>(null);
 
-    const handleDragStart = (clientX: number, clientY: number) => {
-      setIsDragging(true);
+    const handleDragStart = (
+      clientX: number,
+      clientY: number,
+      target: 'promo' | 'subtitle'
+    ) => {
+      const origin = target === 'promo' ? promoPos : subtitlePos;
+      setDragTarget(target);
       dragStartRef.current = {
         clientX,
         clientY,
-        startX: config.x,
-        startY: config.y,
+        startX: origin.x,
+        startY: origin.y,
+        target,
       };
     };
 
     const handleDragMove = useCallback(
       (clientX: number, clientY: number) => {
-        if (!isDragging || !containerRef.current) return;
+        if (!dragTarget || !containerRef.current) return;
         const rect = containerRef.current.getBoundingClientRect();
         const deltaX = ((clientX - dragStartRef.current.clientX) / rect.width) * 100;
         const deltaY = ((clientY - dragStartRef.current.clientY) / rect.height) * 100;
+        const nx = Math.max(14, Math.min(86, dragStartRef.current.startX + deltaX));
+        const ny = Math.max(12, Math.min(88, dragStartRef.current.startY + deltaY));
 
-        // Keep tub inside IG/TikTok Safe Zones (clear of top OCR banner, right UI bar, and bottom lockup)
-        setConfig((prev) => ({
-          ...prev,
-          x: Math.max(14, Math.min(78, dragStartRef.current.startX + deltaX)),
-          y: Math.max(23, Math.min(79, dragStartRef.current.startY + deltaY)),
-        }));
+        if (dragStartRef.current.target === 'promo') {
+          setPromoPos({ x: nx, y: ny });
+        } else {
+          setSubtitlePos({ x: nx, y: ny });
+        }
       },
-      [isDragging]
+      [dragTarget]
     );
 
     const handleDragEnd = useCallback(() => {
-      setIsDragging(false);
+      setDragTarget(null);
     }, []);
 
     useEffect(() => {
@@ -224,7 +241,7 @@ export const ProductOverlayStudio = forwardRef<
         }
       };
 
-      if (isDragging) {
+      if (dragTarget) {
         window.addEventListener('mousemove', onMouseMove);
         window.addEventListener('mouseup', handleDragEnd);
         window.addEventListener('touchmove', onTouchMove, { passive: false });
@@ -237,7 +254,7 @@ export const ProductOverlayStudio = forwardRef<
         window.removeEventListener('touchmove', onTouchMove);
         window.removeEventListener('touchend', handleDragEnd);
       };
-    }, [isDragging, handleDragMove, handleDragEnd]);
+    }, [dragTarget, handleDragMove, handleDragEnd]);
 
     const handleResetLayout = () => {
       if (videoRef.current) {
@@ -434,20 +451,25 @@ export const ProductOverlayStudio = forwardRef<
                     />
                   )}
 
-                  {/* LAYER 1: Top SEARCH-QUERY OCR BANNER (Animated Slide-Down) */}
+                  {/* LAYER 1: Selected Hook Banner (Locked from Step 1 Preview & Position) */}
                   <div
                     key={`banner-${animKey}`}
-                    className="absolute top-3.5 left-3 right-3 z-20 rounded-2xl bg-white shadow-lg border-b-4 border-[#FF4800] px-3 py-2 text-center pointer-events-none animate-reel-banner"
+                    style={{
+                      left: `${hookPos.x}%`,
+                      top: `${hookPos.y}%`,
+                      transform: 'translate(-50%, -50%)',
+                    }}
+                    className="pointer-events-none absolute z-20 w-[88%] rounded-xl bg-white/95 backdrop-blur-md border-b-[3px] border-[#FF4800] px-3 py-2 text-center shadow-xl"
                   >
-                    <span className="text-[8px] font-black tracking-[0.14em] text-[#FF4800] uppercase block">
+                    <p className="text-[7px] sm:text-[8px] font-black text-[#FF4800] uppercase tracking-widest mb-0.5">
                       SEARCH-QUERY OCR BANNER
-                    </span>
-                    <p className="text-xs sm:text-sm font-black text-slate-900 uppercase tracking-tight leading-tight mt-0.5 truncate">
+                    </p>
+                    <p className="text-[11px] sm:text-xs font-black text-slate-900 uppercase tracking-tight leading-tight break-words">
                       {config.ocrBannerTitle || hookTitle}
                     </p>
                   </div>
 
-                  {/* LAYER 2: Center Burned-In Kinetic Subtitles (Scrollable Rolling Phrase Synced to Audio) */}
+                  {/* LAYER 2: Draggable Burned-In Kinetic Subtitles */}
                   {showSubtitles &&
                     (() => {
                       const subtitleWords = (subtitleText || kineticLine)
@@ -463,9 +485,28 @@ export const ProductOverlayStudio = forwardRef<
                       return (
                         <div
                           key={`sub-${animKey}`}
-                          className="absolute top-[43%] left-3.5 right-3.5 -translate-y-1/2 z-20 rounded-xl bg-black/80 backdrop-blur-sm border border-amber-400/60 px-3 py-2 text-center pointer-events-none shadow-lg overflow-hidden animate-reel-subtitle"
+                          onMouseDown={(e) => {
+                            e.stopPropagation();
+                            handleDragStart(e.clientX, e.clientY, 'subtitle');
+                          }}
+                          onTouchStart={(e) => {
+                            if (e.touches.length === 1) {
+                              e.stopPropagation();
+                              handleDragStart(e.touches[0].clientX, e.touches[0].clientY, 'subtitle');
+                            }
+                          }}
+                          style={{
+                            left: `${subtitlePos.x}%`,
+                            top: `${subtitlePos.y}%`,
+                            transform: 'translate(-50%, -50%)',
+                          }}
+                          className={`absolute z-20 w-[86%] rounded-xl bg-black/80 backdrop-blur-sm border px-3 py-1.5 text-center shadow-lg overflow-hidden cursor-grab active:cursor-grabbing touch-none ${
+                            dragTarget === 'subtitle'
+                              ? 'border-[#FF4800] ring-2 ring-[#FF4800]/50'
+                              : 'border-amber-400/60'
+                          }`}
                         >
-                          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[11px] sm:text-xs font-black uppercase tracking-wide leading-snug">
+                          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[11px] sm:text-xs font-black uppercase tracking-wide leading-snug pointer-events-none">
                             {visibleWords.map((word, idx) => (
                               <span
                                 key={`${word}-${chunkStart + idx}`}
@@ -483,36 +524,24 @@ export const ProductOverlayStudio = forwardRef<
                       );
                     })()}
 
-                  {/* LAYER 3A: Draggable Product Tub (Animated Bounce-Up) */}
+                  {/* LAYER 3A: Selected Product Tub (Locked from Step 1 Position & Size) */}
                   <div
                     key={`tub-${animKey}`}
-                    onMouseDown={(e) => {
-                      e.stopPropagation();
-                      handleDragStart(e.clientX, e.clientY);
-                    }}
-                    onTouchStart={(e) => {
-                      if (e.touches.length === 1) {
-                        e.stopPropagation();
-                        handleDragStart(e.touches[0].clientX, e.touches[0].clientY);
-                      }
-                    }}
                     style={{
                       left: `${config.x}%`,
                       top: `${config.y}%`,
                       transform: `translate(-50%, -50%) rotate(${config.rotation}deg)`,
                       width: `${config.scale * 45}%`,
                     }}
-                    className={`group/tub absolute z-20 cursor-grab active:cursor-grabbing ${
-                      isDragging ? 'scale-[1.03]' : 'animate-reel-tub'
-                    }`}
+                    className="pointer-events-none absolute z-20 select-none animate-reel-tub"
                   >
                     {/* Studio Rim Light Glow Behind Tub */}
                     {config.hasGlow && (
                       <div className="pointer-events-none absolute -inset-2 rounded-full bg-[#FF4800]/30 blur-md" />
                     )}
 
-                    {/* 4 Corner Safe-Zone Framing Brackets (Shown on Drag or Safe Zones ON) */}
-                    {(isDragging || showSafeZones) && (
+                    {/* 4 Corner Safe-Zone Framing Brackets (Shown when Safe Zones ON) */}
+                    {showSafeZones && (
                       <div className="pointer-events-none absolute -inset-1.5 z-30">
                         <span className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-[#FF4800] rounded-tl" />
                         <span className="absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 border-[#FF4800] rounded-tr" />
@@ -526,33 +555,40 @@ export const ProductOverlayStudio = forwardRef<
                       src={selectedProduct.svgGraphic}
                       alt={selectedProduct.name}
                       draggable={false}
-                      className="relative z-10 w-full h-auto object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.8)] select-none"
+                      className="relative z-10 w-full h-auto object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.8)] select-none pointer-events-none"
                     />
                   </div>
 
-                  {/* LAYER 3B: Bottom ATHLETE PROMO LOCKUP (Animated Slide-In, Optional) */}
-                  {showDiscount && (
+                  {/* LAYER 3B: Draggable Promo Code Badge (Optional) */}
+                  {showDiscount && selectedPromoCode.trim() && (
                     <div
                       key={`promo-${animKey}-${selectedPromoCode}`}
-                      className="absolute bottom-9 left-[32%] right-2.5 z-20 rounded-xl bg-black/85 backdrop-blur-md border border-white/15 px-2.5 py-1.5 pointer-events-none shadow-lg animate-reel-promo"
+                      onMouseDown={(e) => {
+                        e.stopPropagation();
+                        handleDragStart(e.clientX, e.clientY, 'promo');
+                      }}
+                      onTouchStart={(e) => {
+                        if (e.touches.length === 1) {
+                          e.stopPropagation();
+                          handleDragStart(e.touches[0].clientX, e.touches[0].clientY, 'promo');
+                        }
+                      }}
+                      style={{
+                        left: `${promoPos.x}%`,
+                        top: `${promoPos.y}%`,
+                        transform: 'translate(-50%, -50%)',
+                      }}
+                      className={`absolute z-20 max-w-[82%] rounded-xl bg-black/85 backdrop-blur-md border px-3 py-1.5 shadow-lg cursor-grab active:cursor-grabbing touch-none ${
+                        dragTarget === 'promo'
+                          ? 'border-[#FF4800] ring-2 ring-[#FF4800]/50'
+                          : 'border-white/20'
+                      }`}
                     >
-                      <span className="text-[8px] font-bold tracking-wider text-slate-400 uppercase block">
-                        ATHLETE PROMO LOCKUP
-                      </span>
-                      <p className="text-[11px] font-mono font-black text-white truncate">
+                      <p className="text-[11px] font-mono font-black text-white truncate pointer-events-none">
                         CODE: <span className="text-[#FF4800]">{selectedPromoCode}</span>
                       </p>
                     </div>
                   )}
-
-                  {/* Bottom Creator Watermark Strip (Animated Fade-Up) */}
-                  <div
-                    key={`strip-${animKey}`}
-                    className="absolute bottom-2 left-3 right-3 z-20 rounded-lg bg-black/65 backdrop-blur-sm px-2.5 py-1 text-[10px] text-white/90 font-semibold truncate pointer-events-none animate-reel-strip"
-                  >
-                    <strong className="text-white">{creatorHandle}</strong> {hookTitle}
-                    {showDiscount ? ` • ${promoShort}` : ''}
-                  </div>
 
                   {/* Safe Zones Overlay */}
                   {showSafeZones && (
@@ -675,257 +711,172 @@ export const ProductOverlayStudio = forwardRef<
             </div>
           </div>
 
-          {/* 3D Product Compositing Quick Controls (Safe-Zone Snap + Size + Studio Light) */}
-          {previewTab === 'reel' && (
-            <div className="rounded-2xl bg-white border border-slate-200 px-2.5 py-2 shadow-sm flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center space-x-1">
-                <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 mr-1">
-                  3D Safe-Zone:
-                </span>
-                {[
-                  { label: 'Bottom-L', x: 17, y: 76 },
-                  { label: 'Mid-L', x: 18, y: 56 },
-                  { label: 'Mid-R', x: 74, y: 56 },
-                ].map((pos) => (
-                  <button
-                    key={pos.label}
-                    onClick={() => setConfig((prev) => ({ ...prev, x: pos.x, y: pos.y }))}
-                    className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-all ${
-                      Math.abs(config.x - pos.x) < 4 && Math.abs(config.y - pos.y) < 4
-                        ? 'bg-[#FF4800] text-white border-[#FF4800]'
-                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {pos.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center space-x-1.5">
-                <button
-                  onClick={() =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      scale: Math.max(0.34, +(prev.scale - 0.06).toFixed(2)),
-                    }))
-                  }
-                  className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black flex items-center justify-center"
-                  title="Decrease Tub Size"
-                >
-                  -
-                </button>
-                <span className="text-[10px] font-mono font-bold text-slate-500 w-8 text-center">
-                  {Math.round(config.scale * 100)}%
-                </span>
-                <button
-                  onClick={() =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      scale: Math.min(0.72, +(prev.scale + 0.06).toFixed(2)),
-                    }))
-                  }
-                  className="w-6 h-6 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black flex items-center justify-center"
-                  title="Increase Tub Size"
-                >
-                  +
-                </button>
-                <button
-                  onClick={() => setConfig((prev) => ({ ...prev, hasGlow: !prev.hasGlow }))}
-                  className={`px-2 py-1 rounded-lg text-[10px] font-black border transition-all ${
-                    config.hasGlow
-                      ? 'bg-orange-50 text-[#FF4800] border-[#FF4800]/50'
-                      : 'bg-slate-50 text-slate-500 border-slate-200'
-                  }`}
-                  title="Toggle Studio Rim Light"
-                >
-                  Studio Lit
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Promo Lockup & Compliance Card (Discount Code + 2s End-Card + FDA/Health Canada Claims) */}
+          {/* 1. Add Promo Code Card (Editable + Position Presets + Draggable on Preview) */}
           <div className="rounded-2xl bg-white border border-slate-200 p-3 shadow-sm space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-slate-800 whitespace-nowrap">
+              <span className="flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-slate-800">
                 <Tag className="w-3.5 h-3.5 text-[#FF4800] shrink-0" />
-                <span>Promo &amp; Compliance</span>
+                <span>Add Promo Code</span>
               </span>
-              {isClaimCompliant ? (
-                <span className="shrink-0 inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[9px] font-black text-emerald-700 whitespace-nowrap">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
-                  <span>FDA / HC Approved</span>
-                </span>
-              ) : (
-                <span className="shrink-0 inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-300 text-[9px] font-black text-amber-800 whitespace-nowrap">
-                  <AlertTriangle className="w-3 h-3 text-amber-600 shrink-0" />
-                  <span>Review &ldquo;{restrictedMatch?.[0]}&rdquo;</span>
-                </span>
-              )}
-            </div>
-
-            <div className="space-y-1.5 text-[10px]">
-              <div className="rounded-xl bg-[#F8FAFC] border border-slate-200/80 px-3 py-2 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <span className="text-[8px] font-black uppercase tracking-wider text-slate-400 block">
-                    Discount Lockup
-                  </span>
-                  <span className="font-mono font-black text-xs text-slate-900 truncate block">
-                    {showDiscount ? selectedPromoCode : 'No Discount'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowDiscount((prev) => !prev)}
-                  className={`shrink-0 px-2.5 py-1 rounded-lg text-[10px] font-black border transition-all ${
-                    showDiscount
-                      ? 'bg-red-50 text-red-600 border-red-200 hover:bg-red-100'
-                      : 'bg-[#FF4800] text-white border-[#FF4800] hover:bg-[#E63E00]'
-                  }`}
-                >
-                  {showDiscount ? 'Remove' : '+ Add'}
-                </button>
-              </div>
-
               <button
                 type="button"
-                onClick={() => setPreviewTab('endcard')}
-                className="w-full text-left rounded-xl bg-[#F8FAFC] hover:bg-orange-50/70 border border-slate-200/80 hover:border-[#FF4800]/40 px-3 py-2 flex items-center justify-between gap-2 transition-colors"
+                onClick={() => setShowDiscount((prev) => !prev)}
+                className="flex items-center space-x-2 active:scale-95 transition-transform"
+                aria-label="Toggle Promo Code"
               >
-                <div>
-                  <span className="text-[8px] font-black uppercase tracking-wider text-slate-400 block">
-                    2-Sec Branded End-Card
-                  </span>
-                  <span className="font-black text-[11px] text-[#FF4800] block">
-                    2.0s QR Outro Active
-                  </span>
-                </div>
-                <span className="text-xs font-black text-[#FF4800]">→</span>
+                <span
+                  className={`text-[11px] font-black uppercase tracking-wider ${
+                    showDiscount ? 'text-[#FF4800]' : 'text-slate-600'
+                  }`}
+                >
+                  {showDiscount ? 'ON' : 'OFF'}
+                </span>
+                <span
+                  className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shadow-inner ${
+                    showDiscount ? 'bg-[#FF4800] justify-end' : 'bg-slate-300 justify-start'
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-white shadow-md" />
+                </span>
               </button>
             </div>
 
-            {/* Multiple Available Discount Options */}
+            <input
+              type="text"
+              disabled={!showDiscount}
+              value={selectedPromoCode}
+              onChange={(e) => setSelectedPromoCode(e.target.value)}
+              className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-3 py-2 text-xs font-mono font-bold text-slate-900 focus:outline-none focus:border-[#FF4800] disabled:opacity-45"
+              placeholder="e.g. ALEX15 • 20% OFF"
+            />
+
             {showDiscount && (
               <div className="space-y-1.5">
-                <span className="text-[9px] font-black uppercase tracking-wider text-slate-400 block">
-                  Available Discount Options
-                </span>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {discountOptions.map((opt) => {
-                    const formatted = `${promoShort} • ${opt}`;
-                    const isSelected = selectedPromoCode === formatted;
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-black uppercase tracking-wider text-slate-400">
+                    Promo Position
+                  </span>
+                  <span className="text-[9px] font-semibold text-slate-400">
+                    or drag on preview
+                  </span>
+                </div>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[
+                    { label: 'Top-L', x: 26, y: 24 },
+                    { label: 'Top-R', x: 74, y: 24 },
+                    { label: 'Center', x: 50, y: 50 },
+                    { label: 'Bot-L', x: 26, y: 84 },
+                    { label: 'Bot-R', x: 74, y: 84 },
+                  ].map((pos) => {
+                    const active =
+                      Math.abs(promoPos.x - pos.x) < 6 && Math.abs(promoPos.y - pos.y) < 6;
                     return (
                       <button
-                        key={opt}
+                        key={pos.label}
                         type="button"
-                        onClick={() => setSelectedPromoCode(formatted)}
-                        className={`px-2 py-1.5 rounded-lg text-[10px] font-black border text-center transition-all ${
-                          isSelected
+                        onClick={() => setPromoPos({ x: pos.x, y: pos.y })}
+                        className={`py-1.5 px-1 rounded-xl text-[10px] font-black border text-center transition-all active:scale-95 ${
+                          active
                             ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
-                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
                         }`}
                       >
-                        {opt}
+                        {pos.label}
                       </button>
                     );
                   })}
                 </div>
               </div>
             )}
-
-            <div className="rounded-xl bg-emerald-50/60 border border-emerald-200/70 px-2.5 py-2 text-[10px] text-slate-700 flex items-center justify-between gap-2">
-              <span className="truncate">
-                <strong className="text-emerald-800">Approved Claim:</strong> {selectedProduct.tagline}
-              </span>
-              <span className="shrink-0 text-[9px] font-mono font-bold text-emerald-700">
-                NPN / DSHEA
-              </span>
-            </div>
           </div>
 
-          {/* Burned-In Kinetic Subtitles & Multi-Layer AI Search SEO Card */}
+          {/* 2. Add Subtitle Card (Editable + Position Presets + Draggable on Preview) */}
           <div className="rounded-2xl bg-white border border-slate-200 p-3 shadow-sm space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-slate-800 whitespace-nowrap">
-                <Sparkles className="w-3.5 h-3.5 text-[#FF4800] shrink-0" />
-                <span>AI &amp; Search SEO</span>
+              <span className="flex items-center space-x-1.5 text-[10px] font-black uppercase tracking-wider text-slate-800">
+                <Captions className="w-3.5 h-3.5 text-[#FF4800] shrink-0" />
+                <span>Add Subtitle</span>
               </span>
-              <span className="shrink-0 px-2 py-0.5 rounded-full bg-orange-50 border border-[#FF4800]/30 text-[9px] font-black text-[#FF4800] whitespace-nowrap">
-                98/100 • Indexed
-              </span>
+              <div className="flex items-center space-x-2">
+                {showSubtitles && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSubtitleText(media.transcript || selectedHook?.script || kineticLine)
+                    }
+                    className="text-[9px] font-black text-[#FF4800] hover:underline"
+                  >
+                    Sync Audio
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowSubtitles((prev) => !prev)}
+                  className="flex items-center space-x-2 active:scale-95 transition-transform"
+                  aria-label="Toggle Subtitle"
+                >
+                  <span
+                    className={`text-[11px] font-black uppercase tracking-wider ${
+                      showSubtitles ? 'text-[#FF4800]' : 'text-slate-600'
+                    }`}
+                  >
+                    {showSubtitles ? 'ON' : 'OFF'}
+                  </span>
+                  <span
+                    className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shadow-inner ${
+                      showSubtitles ? 'bg-[#FF4800] justify-end' : 'bg-slate-300 justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-white shadow-md" />
+                  </span>
+                </button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5 text-[9px] font-bold">
-              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 px-2 py-1.5 text-emerald-800 truncate text-center">
-                ✓ {media.transcript ? 'Transcribed' : 'Spoken Audio'}
-              </div>
-              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 px-2 py-1.5 text-emerald-800 truncate text-center">
-                ✓ OCR Banner
-              </div>
-              <div className="rounded-lg bg-emerald-50/70 border border-emerald-200/70 px-2 py-1.5 text-emerald-800 truncate text-center">
-                ✓ IG / TikTok SEO
-              </div>
-            </div>
+            <input
+              type="text"
+              disabled={!showSubtitles}
+              value={subtitleText}
+              onChange={(e) => setSubtitleText(e.target.value)}
+              className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#FF4800] disabled:opacity-45"
+              placeholder="Enter subtitle text..."
+            />
 
-            <div className="space-y-2.5">
-              <div>
-                <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 block mb-1">
-                  Search-Query OCR Banner
-                </label>
-                <input
-                  type="text"
-                  value={config.ocrBannerTitle || ''}
-                  onChange={(e) =>
-                    setConfig((prev) => ({ ...prev, ocrBannerTitle: e.target.value }))
-                  }
-                  className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#FF4800]"
-                  placeholder="OCR Banner Title"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[9px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1">
-                    <Captions className="w-3 h-3 text-[#FF4800]" />
-                    <span>Burned-In Kinetic Subtitles</span>
-                  </label>
-                  <div className="flex items-center space-x-2">
-                    {showSubtitles && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSubtitleText(
-                            media.transcript || selectedHook?.script || kineticLine
-                          )
-                        }
-                        className="text-[9px] font-black text-[#FF4800] hover:underline"
-                      >
-                        Sync Audio
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setShowSubtitles((prev) => !prev)}
-                      className={`px-2 py-0.5 rounded text-[9px] font-black border transition-all ${
-                        showSubtitles
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-slate-100 text-slate-500 border-slate-200'
-                      }`}
-                    >
-                      {showSubtitles ? 'ON' : 'OFF'}
-                    </button>
-                  </div>
+            {showSubtitles && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-black uppercase tracking-wider text-slate-400">
+                    Subtitle Position
+                  </span>
+                  <span className="text-[9px] font-semibold text-slate-400">
+                    or drag on preview
+                  </span>
                 </div>
-                <input
-                  type="text"
-                  disabled={!showSubtitles}
-                  value={subtitleText}
-                  onChange={(e) => setSubtitleText(e.target.value)}
-                  className="w-full rounded-xl bg-[#F8FAFC] border border-slate-200 px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#FF4800] disabled:opacity-45"
-                  placeholder="Frame-synced subtitle text"
-                />
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { label: 'Top', x: 50, y: 28 },
+                    { label: 'Middle', x: 50, y: 48 },
+                    { label: 'Bottom', x: 50, y: 72 },
+                  ].map((pos) => {
+                    const active = Math.abs(subtitlePos.y - pos.y) < 6;
+                    return (
+                      <button
+                        key={pos.label}
+                        type="button"
+                        onClick={() => setSubtitlePos({ x: pos.x, y: pos.y })}
+                        className={`py-1.5 px-2 rounded-xl text-[10px] font-black border text-center transition-all active:scale-95 ${
+                          active
+                            ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
+                            : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
+                        }`}
+                      >
+                        {pos.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* SEO & Alt Text Card (Matches Image 2!) */}
@@ -1009,15 +960,24 @@ export const ProductOverlayStudio = forwardRef<
           )}
         </div>
 
-        {/* Bottom Primary CTA: Continue to Step 3: Post → */}
-        <div className="shrink-0 bg-white border-t border-slate-200 p-3 safe-bottom">
+        {/* Bottom Primary CTA: Back + Continue to Step 3: Post → */}
+        <div className="shrink-0 bg-white border-t border-slate-200 p-3 safe-bottom flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onBackToMedia}
+            disabled={isRendering}
+            className="h-11 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-700 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-1 shrink-0 whitespace-nowrap"
+          >
+            <ChevronLeft className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Back</span>
+          </button>
           <button
             onClick={handleGenerate}
             disabled={isRendering}
-            className="w-full py-3.5 px-4 rounded-2xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-xs sm:text-sm uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center space-x-2"
+            className="flex-1 min-w-0 h-11 px-3 rounded-xl bg-[#FF4800] hover:bg-[#E63E00] text-white font-black text-[11px] uppercase tracking-wider shadow-lg shadow-orange-500/25 transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-1.5 whitespace-nowrap"
           >
             <span>Continue to Step 3: Post</span>
-            <ArrowRight className="w-4 h-4 stroke-[3]" />
+            <ArrowRight className="w-4 h-4 stroke-[3] shrink-0" />
           </button>
         </div>
 

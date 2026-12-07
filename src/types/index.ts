@@ -36,6 +36,11 @@ export interface AllmaxProduct {
   selectedCountry?: string;
   selectedSize?: string;
   selectedFlavor?: string;
+  overlayX?: number;
+  overlayY?: number;
+  overlayScale?: number;
+  hookX?: number;
+  hookY?: number;
 }
 
 export type OverlayPositionPreset =

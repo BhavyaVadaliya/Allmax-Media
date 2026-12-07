@@ -64,6 +64,8 @@ export default function HomePage() {
   const [showIntro, setShowIntro] = useState<boolean>(true);
   const [activeView, setActiveView] = useState<'home' | 'history' | 'profile' | 'settings' | 'studio'>('home');
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
+  const [step1InitialSubStep, setStep1InitialSubStep] = useState<1 | 2 | 3>(1);
+  const [step1InitialHookStage, setStep1InitialHookStage] = useState<'select-hook' | 'position-hook'>('select-hook');
   const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
 
   const [profile, setProfile] = useState<CreatorProfile>(DEFAULT_PROFILE);
@@ -152,6 +154,8 @@ export default function HomePage() {
     setSelectedMedia(null);
     setRenderResult(null);
     setIsRendering(false);
+    setStep1InitialSubStep(1);
+    setStep1InitialHookStage('select-hook');
     setCurrentStep(1);
     setActiveView('home');
   };
@@ -160,6 +164,8 @@ export default function HomePage() {
     setSelectedMedia(null);
     setRenderResult(null);
     setIsRendering(false);
+    setStep1InitialSubStep(1);
+    setStep1InitialHookStage('select-hook');
     setCurrentStep(1);
     setActiveView('studio');
   };
@@ -262,6 +268,8 @@ export default function HomePage() {
                 selectedHook={selectedHook}
                 onSelectHook={setSelectedHook}
                 promoCode={profile.promoCode}
+                initialSubStep={step1InitialSubStep}
+                initialHookStage={step1InitialHookStage}
                 onProceedToStudio={handleProceedToStudio}
                 onGoHome={() => setActiveView('home')}
               />
@@ -279,6 +287,8 @@ export default function HomePage() {
                 onMockupGenerated={handleMockupGenerated}
                 onBackToMedia={() => {
                   if (isRendering) return;
+                  setStep1InitialSubStep(3);
+                  setStep1InitialHookStage('position-hook');
                   setCurrentStep(1);
                 }}
                 onRenderingChange={(rendering, progress) => {
@@ -296,7 +306,11 @@ export default function HomePage() {
                 selectedHook={selectedHook}
                 promoCode={profile.promoCode}
                 creatorHandle={profile.handle}
-                onGoToStep1={() => setCurrentStep(1)}
+                onGoToStep1={() => {
+                  setStep1InitialSubStep(1);
+                  setStep1InitialHookStage('select-hook');
+                  setCurrentStep(1);
+                }}
                 onTweakPosition={() => setCurrentStep(2)}
                 onNewMockup={handleResetToHome}
               />
