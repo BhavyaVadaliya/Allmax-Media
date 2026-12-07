@@ -89,11 +89,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {/* 3 Sleek Glassmorphic Step Cards */}
         <section className="space-y-3">
           {/* Card 1: Create */}
-          <button
-            type="button"
-            onClick={onCreatePost}
-            className="group w-full text-left rounded-2xl p-4 bg-gradient-to-r from-[#FF4800]/20 via-white/[0.07] to-white/[0.03] border border-[#FF4800]/50 hover:border-[#FF4800] shadow-[0_10px_28px_-10px_rgba(255,72,0,0.45)] flex items-center justify-between gap-3 active:scale-[0.98] transition-all"
-          >
+          <div className="w-full rounded-2xl p-4 bg-gradient-to-r from-[#FF4800]/20 via-white/[0.07] to-white/[0.03] border border-[#FF4800]/50 shadow-[0_10px_28px_-10px_rgba(255,72,0,0.45)] flex items-center justify-between gap-3">
             <div className="space-y-2">
               <h2 className="text-lg font-black text-white tracking-tight leading-none">
                 1. Create
@@ -104,10 +100,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </span>
             </div>
 
-            <span className="shrink-0 px-4 py-2 rounded-full bg-[#FF4800]/25 border border-[#FF4800]/70 text-xs font-black tracking-wider text-white uppercase shadow-[0_0_18px_-2px_rgba(255,72,0,0.55)] group-hover:bg-[#FF4800] transition-colors">
-              START HERE
-            </span>
-          </button>
+            <div className="w-10 h-10 rounded-xl bg-[#FF4800]/20 border border-[#FF4800]/50 flex items-center justify-center shrink-0 shadow-[0_0_16px_-4px_rgba(255,72,0,0.55)]">
+              <Video className="w-5 h-5 text-[#FF6A2B]" />
+            </div>
+          </div>
 
           {/* Card 2: Package */}
           <div className="w-full rounded-2xl p-4 bg-gradient-to-r from-white/[0.08] via-white/[0.04] to-white/[0.02] border border-white/15 shadow-[0_8px_24px_-10px_rgba(0,0,0,0.7)] flex items-center justify-between gap-3">
