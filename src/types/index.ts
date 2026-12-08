@@ -41,6 +41,7 @@ export interface AllmaxProduct {
   overlayScale?: number;
   hookX?: number;
   hookY?: number;
+  hookScale?: number;
 }
 
 export type OverlayPositionPreset =
@@ -72,6 +73,15 @@ export interface OverlayConfig {
   kineticSubtitle?: string;
   promoCodeText?: string;
   creatorHandle?: string;
+  hookX?: number;
+  hookY?: number;
+  hookScale?: number;
+  subtitleX?: number;
+  subtitleY?: number;
+  subtitleScale?: number;
+  promoX?: number;
+  promoY?: number;
+  promoScale?: number;
 }
 
 export interface RenderResult {

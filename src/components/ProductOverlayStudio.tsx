@@ -160,20 +160,59 @@ export const ProductOverlayStudio = forwardRef<
       creatorHandle,
     });
 
+    const hookPos = {
+      x: initialProduct?.hookX ?? 50,
+      y: initialProduct?.hookY ?? 5.3,
+    };
+    const hookScale = initialProduct?.hookScale ?? 1;
+    const [previewWidth, setPreviewWidth] = useState<number>(240);
+    const [promoPos, setPromoPos] = useState<{ x: number; y: number }>({ x: 50, y: 84 });
+    const [promoScale, setPromoScale] = useState<number>(1);
+    const [subtitlePos, setSubtitlePos] = useState<{ x: number; y: number }>({ x: 50, y: 48 });
+    const [subtitleScale, setSubtitleScale] = useState<number>(1);
+
+    useEffect(() => {
+      const el = containerRef.current;
+      if (!el) return;
+      const updateWidth = () => {
+        if (el.clientWidth > 0) setPreviewWidth(el.clientWidth);
+      };
+      updateWidth();
+      const ro = new ResizeObserver(updateWidth);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }, [previewTab]);
+
     useEffect(() => {
       setConfig((prev) => ({
         ...prev,
         promoCodeText: showDiscount ? selectedPromoCode : '',
         kineticSubtitle: showSubtitles ? subtitleText : '',
+        hookX: hookPos.x,
+        hookY: hookPos.y,
+        hookScale,
+        subtitleX: subtitlePos.x,
+        subtitleY: subtitlePos.y,
+        subtitleScale,
+        promoX: promoPos.x,
+        promoY: promoPos.y,
+        promoScale,
       }));
-    }, [showDiscount, selectedPromoCode, showSubtitles, subtitleText]);
-
-    const hookPos = {
-      x: initialProduct?.hookX ?? 50,
-      y: initialProduct?.hookY ?? 16,
-    };
-    const [promoPos, setPromoPos] = useState<{ x: number; y: number }>({ x: 50, y: 84 });
-    const [subtitlePos, setSubtitlePos] = useState<{ x: number; y: number }>({ x: 50, y: 48 });
+    }, [
+      showDiscount,
+      selectedPromoCode,
+      showSubtitles,
+      subtitleText,
+      hookPos.x,
+      hookPos.y,
+      hookScale,
+      subtitlePos.x,
+      subtitlePos.y,
+      subtitleScale,
+      promoPos.x,
+      promoPos.y,
+      promoScale,
+    ]);
 
     const [dragTarget, setDragTarget] = useState<'promo' | 'subtitle' | null>(null);
     const dragStartRef = useRef<{
@@ -457,14 +496,18 @@ export const ProductOverlayStudio = forwardRef<
                     style={{
                       left: `${hookPos.x}%`,
                       top: `${hookPos.y}%`,
-                      transform: 'translate(-50%, -50%)',
+                      width: '317px',
+                      transform: `translate(-50%, -50%) scale(${previewWidth / 360})`,
                     }}
-                    className="pointer-events-none absolute z-20 w-[88%] rounded-xl bg-white/95 backdrop-blur-md border-b-[3px] border-[#FF4800] px-3 py-2 text-center shadow-xl"
+                    className="pointer-events-none absolute z-20 rounded-[9px] bg-white/95 backdrop-blur-md border-b-[2.5px] border-[#FF4800] px-3 py-2 text-center shadow-xl"
                   >
-                    <p className="text-[7px] sm:text-[8px] font-black text-[#FF4800] uppercase tracking-widest mb-0.5">
+                    <p className="text-[6px] font-black text-[#FF4800] uppercase tracking-[0.12em] leading-none whitespace-nowrap mb-1">
                       SEARCH-QUERY OCR BANNER
                     </p>
-                    <p className="text-[11px] sm:text-xs font-black text-slate-900 uppercase tracking-tight leading-tight break-words">
+                    <p
+                      style={{ fontSize: `${(10 * hookScale).toFixed(2)}px` }}
+                      className="font-black text-slate-900 uppercase tracking-tight leading-tight break-words"
+                    >
                       {config.ocrBannerTitle || hookTitle}
                     </p>
                   </div>
@@ -498,7 +541,7 @@ export const ProductOverlayStudio = forwardRef<
                           style={{
                             left: `${subtitlePos.x}%`,
                             top: `${subtitlePos.y}%`,
-                            transform: 'translate(-50%, -50%)',
+                            transform: `translate(-50%, -50%) scale(${subtitleScale})`,
                           }}
                           className={`absolute z-20 w-[86%] rounded-xl bg-black/80 backdrop-blur-sm border px-3 py-1.5 text-center shadow-lg overflow-hidden cursor-grab active:cursor-grabbing touch-none ${
                             dragTarget === 'subtitle'
@@ -576,7 +619,7 @@ export const ProductOverlayStudio = forwardRef<
                       style={{
                         left: `${promoPos.x}%`,
                         top: `${promoPos.y}%`,
-                        transform: 'translate(-50%, -50%)',
+                        transform: `translate(-50%, -50%) scale(${promoScale})`,
                       }}
                       className={`absolute z-20 max-w-[82%] rounded-xl bg-black/85 backdrop-blur-md border px-3 py-1.5 shadow-lg cursor-grab active:cursor-grabbing touch-none ${
                         dragTarget === 'promo'
@@ -786,6 +829,44 @@ export const ProductOverlayStudio = forwardRef<
                     );
                   })}
                 </div>
+
+                {/* Promo Size Adjust Row */}
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 shrink-0">
+                    Promo Size
+                  </span>
+                  <div className="flex items-center space-x-2 flex-1 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setPromoScale((s) => Math.max(0.7, +(s - 0.05).toFixed(2)))}
+                      className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
+                      title="Decrease Promo Size"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="range"
+                      min={0.7}
+                      max={1.5}
+                      step={0.05}
+                      value={promoScale}
+                      onChange={(e) => setPromoScale(+parseFloat(e.target.value).toFixed(2))}
+                      className="w-full max-w-[110px] accent-[#FF4800] cursor-pointer"
+                      aria-label="Promo Size"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPromoScale((s) => Math.min(1.5, +(s + 0.05).toFixed(2)))}
+                      className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
+                      title="Increase Promo Size"
+                    >
+                      +
+                    </button>
+                    <span className="text-[10px] font-mono font-bold text-slate-600 w-9 text-right shrink-0">
+                      {Math.round(promoScale * 100)}%
+                    </span>
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -874,6 +955,44 @@ export const ProductOverlayStudio = forwardRef<
                       </button>
                     );
                   })}
+                </div>
+
+                {/* Subtitle Size Adjust Row */}
+                <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 shrink-0">
+                    Subtitle Size
+                  </span>
+                  <div className="flex items-center space-x-2 flex-1 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setSubtitleScale((s) => Math.max(0.7, +(s - 0.05).toFixed(2)))}
+                      className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
+                      title="Decrease Subtitle Size"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="range"
+                      min={0.7}
+                      max={1.4}
+                      step={0.05}
+                      value={subtitleScale}
+                      onChange={(e) => setSubtitleScale(+parseFloat(e.target.value).toFixed(2))}
+                      className="w-full max-w-[110px] accent-[#FF4800] cursor-pointer"
+                      aria-label="Subtitle Size"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setSubtitleScale((s) => Math.min(1.4, +(s + 0.05).toFixed(2)))}
+                      className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
+                      title="Increase Subtitle Size"
+                    >
+                      +
+                    </button>
+                    <span className="text-[10px] font-mono font-bold text-slate-600 w-9 text-right shrink-0">
+                      {Math.round(subtitleScale * 100)}%
+                    </span>
+                  </div>
                 </div>
               </div>
             )}

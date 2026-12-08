@@ -290,13 +290,39 @@ export function drawOverlayElements(
   // =========================================================================
   const s = Math.min(canvasWidth, canvasHeight) / 720;
 
-  // 1. Top SEARCH-QUERY OCR BANNER
+  // 1. Top SEARCH-QUERY OCR BANNER (respects hookX, hookY, hookScale)
   if ((layerFilter === 'all' || layerFilter === 'banner') && config.ocrBannerTitle) {
     ctx.save();
+    const cx = ((config.hookX ?? 50) / 100) * canvasWidth;
+    const cy = ((config.hookY ?? 16) / 100) * canvasHeight;
+    const hScale = config.hookScale ?? 1;
+
+    ctx.translate(cx, cy);
+
     const bannerW = canvasWidth * 0.88;
-    const bannerH = Math.round(78 * s);
-    const bannerX = (canvasWidth - bannerW) / 2;
-    const bannerY = Math.round(52 * s);
+    const titleFontSize = Math.round(20 * s * hScale);
+    ctx.font = `900 ${titleFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+
+    // Word-wrap hook title so the full text is visible
+    const titleWords = config.ocrBannerTitle.toUpperCase().split(/\s+/).filter(Boolean);
+    const titleLines: string[] = [];
+    let currentLine = '';
+    const maxTitleW = bannerW - 36 * s;
+    for (const w of titleWords) {
+      const candidate = currentLine ? `${currentLine} ${w}` : w;
+      if (ctx.measureText(candidate).width <= maxTitleW || !currentLine) {
+        currentLine = candidate;
+      } else {
+        titleLines.push(currentLine);
+        currentLine = w;
+      }
+    }
+    if (currentLine) titleLines.push(currentLine);
+
+    const lineHeight = Math.round(24 * s * hScale);
+    const bannerH = Math.round(44 * s + Math.max(1, titleLines.length) * lineHeight);
+    const bannerX = -bannerW / 2;
+    const bannerY = -bannerH / 2;
 
     ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
     ctx.shadowBlur = 18 * s;
@@ -316,23 +342,32 @@ export function drawOverlayElements(
     ctx.font = `900 ${Math.round(11 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('SEARCH-QUERY OCR BANNER', canvasWidth / 2, bannerY + 24 * s);
+    ctx.fillText('SEARCH-QUERY OCR BANNER', 0, bannerY + 20 * s);
 
     ctx.fillStyle = '#0F172A';
-    ctx.font = `900 ${Math.round(20 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText(config.ocrBannerTitle.toUpperCase().slice(0, 36), canvasWidth / 2, bannerY + 50 * s);
+    ctx.font = `900 ${titleFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    titleLines.forEach((line, idx) => {
+      ctx.fillText(line, 0, bannerY + 46 * s + idx * lineHeight);
+    });
     ctx.restore();
   }
 
-  // 2. Center Kinetic Subtitle Box (Rolling 5-Word Audio-Synced Phrase)
+  // 2. Kinetic Subtitle Box (respects subtitleX, subtitleY, subtitleScale)
   if ((layerFilter === 'all' || layerFilter === 'subtitle') && config.kineticSubtitle) {
     const words = config.kineticSubtitle.trim().toUpperCase().split(/\s+/).filter(Boolean);
     if (words.length > 0) {
       ctx.save();
+      const cx = ((config.subtitleX ?? 50) / 100) * canvasWidth;
+      const cy = ((config.subtitleY ?? 48) / 100) * canvasHeight;
+      const subScale = config.subtitleScale ?? 1;
+
+      ctx.translate(cx, cy);
+      ctx.scale(subScale, subScale);
+
       const subW = canvasWidth * 0.86;
       const subH = Math.round(68 * s);
-      const subX = (canvasWidth - subW) / 2;
-      const subY = Math.round(canvasHeight * 0.45);
+      const subX = -subW / 2;
+      const subY = -subH / 2;
 
       ctx.fillStyle = 'rgba(10, 13, 22, 0.82)';
       roundRect(ctx, subX, subY, subW, subH, 16 * s);
@@ -367,8 +402,8 @@ export function drawOverlayElements(
 
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      let curX = canvasWidth / 2 - totalW / 2;
-      const centerY = subY + subH / 2;
+      let curX = -totalW / 2;
+      const centerY = 0;
 
       visibleWords.forEach((word, idx) => {
         const wWidth = ctx.measureText(word).width;
@@ -389,32 +424,44 @@ export function drawOverlayElements(
     }
   }
 
-  // 3. Bottom ATHLETE PROMO LOCKUP
+  // 3. Promo Code Pill (respects promoX, promoY, promoScale)
   if ((layerFilter === 'all' || layerFilter === 'promo') && config.promoCodeText) {
     ctx.save();
-    const lockW = Math.round(280 * s);
-    const lockH = Math.round(58 * s);
-    const lockX = Math.round(canvasWidth * 0.34);
-    const lockY = Math.round(canvasHeight - 135 * s);
+    const cx = ((config.promoX ?? 50) / 100) * canvasWidth;
+    const cy = ((config.promoY ?? 84) / 100) * canvasHeight;
+    const pScale = config.promoScale ?? 1;
+
+    ctx.translate(cx, cy);
+    ctx.scale(pScale, pScale);
+
+    const fontPx = Math.round(18 * s);
+    ctx.font = `900 ${fontPx}px monospace`;
+    const prefix = 'CODE: ';
+    const codeText = config.promoCodeText;
+    const prefixW = ctx.measureText(prefix).width;
+    const codeW = ctx.measureText(codeText).width;
+    const padX = 22 * s;
+    const lockW = Math.min(canvasWidth * 0.82, Math.max(180 * s, prefixW + codeW + padX * 2));
+    const lockH = Math.round(48 * s);
+    const lockX = -lockW / 2;
+    const lockY = -lockH / 2;
 
     ctx.fillStyle = 'rgba(10, 13, 22, 0.88)';
     roundRect(ctx, lockX, lockY, lockW, lockH, 14 * s);
     ctx.fill();
 
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-    ctx.lineWidth = 1.2 * s;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 1.5 * s;
     roundRect(ctx, lockX, lockY, lockW, lockH, 14 * s);
     ctx.stroke();
 
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = `800 ${Math.round(10 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    const textStartX = -(prefixW + codeW) / 2;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText('ATHLETE PROMO LOCKUP', lockX + 14 * s, lockY + 18 * s);
-
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `900 ${Math.round(15 * s)}px monospace`;
-    ctx.fillText(`CODE: ${config.promoCodeText}`, lockX + 14 * s, lockY + 40 * s);
+    ctx.fillText(prefix, textStartX, 1 * s);
+    ctx.fillStyle = '#FF4800';
+    ctx.fillText(codeText, textStartX + prefixW, 1 * s);
     ctx.restore();
   }
 }
@@ -770,15 +817,17 @@ async function renderVideoMockupClient({
               ctx.restore();
             }
 
-            // 2) Center Kinetic Subtitle pops in (0.30s -> 0.75s) with live rolling word sync
+            // 2) Kinetic Subtitle pops in (0.30s -> 0.75s) with live rolling word sync
             const sT = easeOutBack((elapsedSec - 0.3) / 0.45);
             if (sT > 0 && config.kineticSubtitle) {
               ctx.save();
               const sc = 0.82 + 0.18 * sT;
+              const subCx = ((config.subtitleX ?? 50) / 100) * width;
+              const subCy = ((config.subtitleY ?? 48) / 100) * height;
               ctx.globalAlpha = Math.min(1, sT * 1.4);
-              ctx.translate(width / 2, height * 0.48);
+              ctx.translate(subCx, subCy);
               ctx.scale(sc, sc);
-              ctx.translate(-width / 2, -height * 0.48);
+              ctx.translate(-subCx, -subCy);
               drawOverlayElements(
                 ctx,
                 productImage,

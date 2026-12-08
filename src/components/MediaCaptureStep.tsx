@@ -74,13 +74,80 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
     'product-list' | 'variant-images' | 'overlay-preview'
   >(initialSubStep === 3 ? 'overlay-preview' : 'product-list');
   const [hookStage, setHookStage] = useState<'select-hook' | 'position-hook'>(initialHookStage);
+  const getHookPresetY = (
+    preset: 'Top' | 'Upper-Mid' | 'Center' | 'Bottom',
+    scale: number
+  ): number => {
+    // Banner height in 9:16 is ~5.6% * scale (halfH ~ 2.8% * scale)
+    const halfH = 2.8 * scale;
+    const padY = 2.5;
+    switch (preset) {
+      case 'Top':
+        return +(halfH + padY).toFixed(1);
+      case 'Upper-Mid':
+        return 28;
+      case 'Center':
+        return 50;
+      case 'Bottom':
+        return +(100 - halfH - padY).toFixed(1);
+    }
+  };
+
+  const defaultHookScale = selectedProduct.hookScale ?? 1;
   const [hookX, setHookX] = useState<number>(selectedProduct.hookX ?? 50);
-  const [hookY, setHookY] = useState<number>(selectedProduct.hookY ?? 16);
+  const [hookY, setHookY] = useState<number>(
+    selectedProduct.hookY ?? getHookPresetY('Top', defaultHookScale)
+  );
+  const [hookScale, setHookScale] = useState<number>(defaultHookScale);
+  const [activeHookPreset, setActiveHookPreset] = useState<
+    'Top' | 'Upper-Mid' | 'Center' | 'Bottom' | null
+  >(selectedProduct.hookY == null ? 'Top' : null);
   const [isDraggingHook, setIsDraggingHook] = useState<boolean>(false);
   const hookPreviewRef = useRef<HTMLDivElement | null>(null);
-  const [overlayX, setOverlayX] = useState<number>(selectedProduct.overlayX ?? 18);
-  const [overlayY, setOverlayY] = useState<number>(selectedProduct.overlayY ?? 78);
-  const [overlayScale, setOverlayScale] = useState<number>(selectedProduct.overlayScale ?? 0.5);
+  const [hookPreviewWidth, setHookPreviewWidth] = useState<number>(210);
+
+  useEffect(() => {
+    const el = hookPreviewRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      if (el.clientWidth > 0) setHookPreviewWidth(el.clientWidth);
+    };
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [subStep, hookStage]);
+  const getCornerPosition = (
+    corner: 'Top-L' | 'Top-R' | 'Center' | 'Bot-L' | 'Bot-R',
+    scale: number
+  ): { x: number; y: number } => {
+    // Product width is scale * 45% of 9:16 frame; in height % that is scale * 45 * (9/16) = scale * 25.3125%
+    const halfW = scale * 22.5;
+    const halfH = scale * 12.66;
+    const padX = 3;
+    const padY = 2.5;
+    switch (corner) {
+      case 'Top-L':
+        return { x: +(halfW + padX).toFixed(1), y: +(halfH + padY).toFixed(1) };
+      case 'Top-R':
+        return { x: +(100 - halfW - padX).toFixed(1), y: +(halfH + padY).toFixed(1) };
+      case 'Center':
+        return { x: 50, y: 50 };
+      case 'Bot-L':
+        return { x: +(halfW + padX).toFixed(1), y: +(100 - halfH - padY).toFixed(1) };
+      case 'Bot-R':
+        return { x: +(100 - halfW - padX).toFixed(1), y: +(100 - halfH - padY).toFixed(1) };
+    }
+  };
+
+  const defaultScale = selectedProduct.overlayScale ?? 0.5;
+  const defaultPos = getCornerPosition('Bot-L', defaultScale);
+  const [overlayX, setOverlayX] = useState<number>(selectedProduct.overlayX ?? defaultPos.x);
+  const [overlayY, setOverlayY] = useState<number>(selectedProduct.overlayY ?? defaultPos.y);
+  const [overlayScale, setOverlayScale] = useState<number>(defaultScale);
+  const [activeCorner, setActiveCorner] = useState<
+    'Top-L' | 'Top-R' | 'Center' | 'Bot-L' | 'Bot-R' | null
+  >(selectedProduct.overlayX == null && selectedProduct.overlayY == null ? 'Bot-L' : null);
   const [isDraggingOverlay, setIsDraggingOverlay] = useState<boolean>(false);
   const overlayPreviewRef = useRef<HTMLDivElement | null>(null);
   const [productSearchQuery, setProductSearchQuery] = useState<string>('');
@@ -1081,8 +1148,11 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                 onPointerMove={(e) => {
                   if (!isDraggingOverlay || !overlayPreviewRef.current) return;
                   const rect = overlayPreviewRef.current.getBoundingClientRect();
-                  const nx = Math.max(14, Math.min(86, ((e.clientX - rect.left) / rect.width) * 100));
-                  const ny = Math.max(16, Math.min(84, ((e.clientY - rect.top) / rect.height) * 100));
+                  const minX = Math.max(6, overlayScale * 22.5 + 2);
+                  const minY = Math.max(5, overlayScale * 12.66 + 1.5);
+                  const nx = Math.max(minX, Math.min(100 - minX, ((e.clientX - rect.left) / rect.width) * 100));
+                  const ny = Math.max(minY, Math.min(100 - minY, ((e.clientY - rect.top) / rect.height) * 100));
+                  setActiveCorner(null);
                   setOverlayX(+nx.toFixed(1));
                   setOverlayY(+ny.toFixed(1));
                 }}
@@ -1129,8 +1199,8 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                     style={{
                       left: `${overlayX}%`,
                       top: `${overlayY}%`,
-                      width: '120px',
-                      transform: `translate(-50%, -50%) scale(${overlayScale})`,
+                      width: `${overlayScale * 45}%`,
+                      transform: 'translate(-50%, -50%)',
                     }}
                     className={`absolute z-20 select-none touch-none cursor-grab active:cursor-grabbing transition-shadow ${
                       isDraggingOverlay ? 'ring-2 ring-[#FF4800] rounded-2xl' : ''
@@ -1157,9 +1227,9 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    const defX = 18;
-                    const defY = 78;
                     const defScale = 0.5;
+                    const { x: defX, y: defY } = getCornerPosition('Bot-L', defScale);
+                    setActiveCorner('Bot-L');
                     setOverlayX(defX);
                     setOverlayY(defY);
                     setOverlayScale(defScale);
@@ -1179,19 +1249,17 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
               </div>
 
               <div className="grid grid-cols-5 gap-1.5">
-                {[
-                  { label: 'Top-L', x: 18, y: 20 },
-                  { label: 'Top-R', x: 82, y: 20 },
-                  { label: 'Center', x: 50, y: 50 },
-                  { label: 'Bot-L', x: 18, y: 78 },
-                  { label: 'Bot-R', x: 82, y: 78 },
-                ].map((pos) => {
-                  const active = Math.abs(overlayX - pos.x) < 4 && Math.abs(overlayY - pos.y) < 4;
+                {(['Top-L', 'Top-R', 'Center', 'Bot-L', 'Bot-R'] as const).map((corner) => {
+                  const pos = getCornerPosition(corner, overlayScale);
+                  const active =
+                    activeCorner === corner ||
+                    (Math.abs(overlayX - pos.x) < 4 && Math.abs(overlayY - pos.y) < 4);
                   return (
                     <button
-                      key={pos.label}
+                      key={corner}
                       type="button"
                       onClick={() => {
+                        setActiveCorner(corner);
                         setOverlayX(pos.x);
                         setOverlayY(pos.y);
                         onSelectProduct({
@@ -1207,7 +1275,7 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                           : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
                       }`}
                     >
-                      {pos.label}
+                      {corner}
                     </button>
                   );
                 })}
@@ -1223,8 +1291,18 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                     type="button"
                     onClick={() => {
                       const nextScale = Math.max(0.3, +(overlayScale - 0.05).toFixed(2));
+                      const nextPos = activeCorner
+                        ? getCornerPosition(activeCorner, nextScale)
+                        : { x: overlayX, y: overlayY };
                       setOverlayScale(nextScale);
-                      onSelectProduct({ ...selectedProduct, overlayX, overlayY, overlayScale: nextScale });
+                      setOverlayX(nextPos.x);
+                      setOverlayY(nextPos.y);
+                      onSelectProduct({
+                        ...selectedProduct,
+                        overlayX: nextPos.x,
+                        overlayY: nextPos.y,
+                        overlayScale: nextScale,
+                      });
                     }}
                     className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
                     title="Decrease Product Size"
@@ -1239,8 +1317,18 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                     value={overlayScale}
                     onChange={(e) => {
                       const nextScale = +parseFloat(e.target.value).toFixed(2);
+                      const nextPos = activeCorner
+                        ? getCornerPosition(activeCorner, nextScale)
+                        : { x: overlayX, y: overlayY };
                       setOverlayScale(nextScale);
-                      onSelectProduct({ ...selectedProduct, overlayX, overlayY, overlayScale: nextScale });
+                      setOverlayX(nextPos.x);
+                      setOverlayY(nextPos.y);
+                      onSelectProduct({
+                        ...selectedProduct,
+                        overlayX: nextPos.x,
+                        overlayY: nextPos.y,
+                        overlayScale: nextScale,
+                      });
                     }}
                     className="w-full max-w-[110px] accent-[#FF4800] cursor-pointer"
                     aria-label="Product Size"
@@ -1249,8 +1337,18 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                     type="button"
                     onClick={() => {
                       const nextScale = Math.min(0.85, +(overlayScale + 0.05).toFixed(2));
+                      const nextPos = activeCorner
+                        ? getCornerPosition(activeCorner, nextScale)
+                        : { x: overlayX, y: overlayY };
                       setOverlayScale(nextScale);
-                      onSelectProduct({ ...selectedProduct, overlayX, overlayY, overlayScale: nextScale });
+                      setOverlayX(nextPos.x);
+                      setOverlayY(nextPos.y);
+                      onSelectProduct({
+                        ...selectedProduct,
+                        overlayX: nextPos.x,
+                        overlayY: nextPos.y,
+                        overlayScale: nextScale,
+                      });
                     }}
                     className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
                     title="Increase Product Size"
@@ -1399,8 +1497,10 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                 onPointerMove={(e) => {
                   if (!isDraggingHook || !hookPreviewRef.current) return;
                   const rect = hookPreviewRef.current.getBoundingClientRect();
+                  const minY = Math.max(4, 2.8 * hookScale + 1.5);
                   const nx = Math.max(20, Math.min(80, ((e.clientX - rect.left) / rect.width) * 100));
-                  const ny = Math.max(12, Math.min(86, ((e.clientY - rect.top) / rect.height) * 100));
+                  const ny = Math.max(minY, Math.min(100 - minY, ((e.clientY - rect.top) / rect.height) * 100));
+                  setActiveHookPreset(null);
                   setHookX(+nx.toFixed(1));
                   setHookY(+ny.toFixed(1));
                 }}
@@ -1433,8 +1533,8 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                     style={{
                       left: `${overlayX}%`,
                       top: `${overlayY}%`,
-                      width: '120px',
-                      transform: `translate(-50%, -50%) scale(${overlayScale})`,
+                      width: `${overlayScale * 45}%`,
+                      transform: 'translate(-50%, -50%)',
                     }}
                     className="pointer-events-none absolute z-10 select-none"
                   >
@@ -1458,16 +1558,20 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                   style={{
                     left: `${hookX}%`,
                     top: `${hookY}%`,
-                    transform: 'translate(-50%, -50%)',
+                    width: '317px',
+                    transform: `translate(-50%, -50%) scale(${hookPreviewWidth / 360})`,
                   }}
-                  className={`absolute z-20 w-[88%] select-none touch-none cursor-grab active:cursor-grabbing rounded-xl bg-white/95 backdrop-blur-md border-b-[3px] border-[#FF4800] px-3 py-2 text-center shadow-xl ${
+                  className={`absolute z-20 select-none touch-none cursor-grab active:cursor-grabbing rounded-[9px] bg-white/95 backdrop-blur-md border-b-[2.5px] border-[#FF4800] px-3 py-2 text-center shadow-xl ${
                     isDraggingHook ? 'ring-2 ring-[#FF4800]' : ''
                   }`}
                 >
-                  <p className="text-[7px] sm:text-[8px] font-black text-[#FF4800] uppercase tracking-widest mb-0.5">
+                  <p className="text-[6px] font-black text-[#FF4800] uppercase tracking-[0.12em] leading-none whitespace-nowrap mb-1">
                     SEARCH-QUERY OCR BANNER
                   </p>
-                  <p className="text-[11px] sm:text-xs font-black text-slate-900 uppercase tracking-tight leading-tight break-words">
+                  <p
+                    style={{ fontSize: `${(10 * hookScale).toFixed(2)}px` }}
+                    className="font-black text-slate-900 uppercase tracking-tight leading-tight break-words"
+                  >
                     {activeHook.title}
                   </p>
                 </div>
@@ -1483,8 +1587,10 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    setActiveHookPreset('Top');
                     setHookX(50);
-                    setHookY(16);
+                    setHookScale(1);
+                    setHookY(getHookPresetY('Top', 1));
                   }}
                   className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-[10px] font-black text-slate-700 active:scale-95 transition-all"
                 >
@@ -1494,20 +1600,18 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
               </div>
 
               <div className="grid grid-cols-4 gap-1.5">
-                {[
-                  { label: 'Top', x: 50, y: 16 },
-                  { label: 'Upper-Mid', x: 50, y: 34 },
-                  { label: 'Center', x: 50, y: 50 },
-                  { label: 'Bottom', x: 50, y: 80 },
-                ].map((pos) => {
-                  const active = Math.abs(hookY - pos.y) < 5;
+                {(['Top', 'Upper-Mid', 'Center', 'Bottom'] as const).map((preset) => {
+                  const presetY = getHookPresetY(preset, hookScale);
+                  const active =
+                    activeHookPreset === preset || Math.abs(hookY - presetY) < 4;
                   return (
                     <button
-                      key={pos.label}
+                      key={preset}
                       type="button"
                       onClick={() => {
-                        setHookX(pos.x);
-                        setHookY(pos.y);
+                        setActiveHookPreset(preset);
+                        setHookX(50);
+                        setHookY(presetY);
                       }}
                       className={`py-1.5 px-1 rounded-xl text-[10px] font-black border text-center transition-all active:scale-95 ${
                         active
@@ -1515,10 +1619,60 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                           : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
                       }`}
                     >
-                      {pos.label}
+                      {preset}
                     </button>
                   );
                 })}
+              </div>
+
+              {/* Hook Size Adjust Row */}
+              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100">
+                <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 shrink-0">
+                  Hook Size
+                </span>
+                <div className="flex items-center space-x-2 flex-1 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextScale = Math.max(0.65, +(hookScale - 0.05).toFixed(2));
+                      setHookScale(nextScale);
+                      if (activeHookPreset) setHookY(getHookPresetY(activeHookPreset, nextScale));
+                    }}
+                    className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
+                    title="Decrease Hook Size"
+                  >
+                    -
+                  </button>
+                  <input
+                    type="range"
+                    min={0.65}
+                    max={1.35}
+                    step={0.05}
+                    value={hookScale}
+                    onChange={(e) => {
+                      const nextScale = +parseFloat(e.target.value).toFixed(2);
+                      setHookScale(nextScale);
+                      if (activeHookPreset) setHookY(getHookPresetY(activeHookPreset, nextScale));
+                    }}
+                    className="w-full max-w-[110px] accent-[#FF4800] cursor-pointer"
+                    aria-label="Hook Size"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextScale = Math.min(1.35, +(hookScale + 0.05).toFixed(2));
+                      setHookScale(nextScale);
+                      if (activeHookPreset) setHookY(getHookPresetY(activeHookPreset, nextScale));
+                    }}
+                    className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
+                    title="Increase Hook Size"
+                  >
+                    +
+                  </button>
+                  <span className="text-[10px] font-mono font-bold text-slate-600 w-9 text-right shrink-0">
+                    {Math.round(hookScale * 100)}%
+                  </span>
+                </div>
               </div>
             </div>
           </div>
@@ -1543,6 +1697,7 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                   overlayScale,
                   hookX,
                   hookY,
+                  hookScale,
                 });
                 onProceedToStudio();
               }}
