@@ -17,6 +17,7 @@ import {
 } from '@/types';
 import { ALLMAX_PRODUCTS, EMPTY_PRODUCT_FALLBACK } from '@/data/allmaxProducts';
 import { renderMockupMedia } from '@/lib/videoRenderer';
+import { computeHookBoxLayout, computeSubtitleBoxLayout, computePromoBoxLayout } from '@/lib/hookLayout';
 import QRCode from 'qrcode';
 import {
   Play,
@@ -583,158 +584,227 @@ export const ProductOverlayStudio = forwardRef<
                     />
                   )}
 
-                  {/* LAYER 1: Selected Hook Banner (Locked from Step 1 Preview & Position) */}
-                  <div
-                    key={`banner-${animKey}`}
-                    style={{
-                      left: `${hookPos.x}%`,
-                      top: `${hookPos.y}%`,
-                      width: '317px',
-                      transform: `translate(-50%, -50%) scale(${previewWidth / 360})`,
-                    }}
-                    className="pointer-events-none absolute z-20 rounded-[9px] bg-white/95 backdrop-blur-md border-b-[2.5px] border-[#FF4800] px-3 py-2 text-center shadow-xl"
-                  >
-                    <p className="text-[6px] font-black text-[#FF4800] uppercase tracking-[0.12em] leading-none whitespace-nowrap mb-1">
-                      SEARCH-QUERY OCR BANNER
-                    </p>
-                    <p
-                      style={{ fontSize: `${(10 * hookScale).toFixed(2)}px` }}
-                      className="font-black text-slate-900 uppercase tracking-tight leading-tight break-words"
-                    >
-                      {config.ocrBannerTitle || hookTitle}
-                    </p>
-                  </div>
+                  {/* LAYER 1: Selected Hook Banner (Locked from Step 1 Preview & Position, auto-avoids product) */}
+                  {(() => {
+                    const hookLayout = computeHookBoxLayout({
+                      hookX: hookPos.x,
+                      hookY: hookPos.y,
+                      hookScale,
+                      productX: config.x,
+                      productY: config.y,
+                      productScale: config.scale,
+                      hasProduct: Boolean(selectedProduct.svgGraphic),
+                    });
+                    const hookObstacle = {
+                      x: hookLayout.centerX,
+                      y: hookPos.y,
+                      halfW: hookLayout.widthPct / 2,
+                      halfH: 3.2 * Math.max(0.8, hookScale),
+                    };
+                    const subLayout = computeSubtitleBoxLayout({
+                      subtitleX: subtitlePos.x,
+                      subtitleY: subtitlePos.y,
+                      subtitleScale,
+                      productX: config.x,
+                      productY: config.y,
+                      productScale: config.scale,
+                      hasProduct: Boolean(selectedProduct.svgGraphic),
+                      hookObstacle,
+                    });
+                    const subtitleWords = (subtitleText || kineticLine)
+                      .trim()
+                      .split(/\s+/)
+                      .filter(Boolean);
+                    const subtitleObstacle =
+                      showSubtitles && subtitleWords.length > 0
+                        ? {
+                            x: subLayout.centerX,
+                            y: subLayout.centerY,
+                            halfW: subLayout.widthPct / 2,
+                            halfH: 3.4 * Math.max(0.8, subtitleScale),
+                          }
+                        : null;
+                    const promoLayout = computePromoBoxLayout({
+                      promoX: promoPos.x,
+                      promoY: promoPos.y,
+                      promoScale,
+                      promoHalfWPct: getMeasuredHalfPct(
+                        promoRef.current,
+                        Math.min(44, 21 * promoScale),
+                        2.2 * promoScale
+                      ).halfW,
+                      productX: config.x,
+                      productY: config.y,
+                      productScale: config.scale,
+                      hasProduct: Boolean(selectedProduct.svgGraphic),
+                      hookObstacle,
+                      subtitleObstacle,
+                    });
 
-                  {/* LAYER 2: Draggable Burned-In Kinetic Subtitles */}
-                  {showSubtitles &&
-                    (() => {
-                      const subtitleWords = (subtitleText || kineticLine)
-                        .trim()
-                        .split(/\s+/)
-                        .filter(Boolean);
-                      if (subtitleWords.length === 0) return null;
-                      const activeWordIdx = Math.floor(reelTime * 2.5) % subtitleWords.length;
-                      const chunkSize = 5;
-                      const chunkStart = Math.floor(activeWordIdx / chunkSize) * chunkSize;
-                      const visibleWords = subtitleWords.slice(chunkStart, chunkStart + chunkSize);
-                      const localActiveIdx = activeWordIdx - chunkStart;
-                      return (
+                    return (
+                      <>
+                        {/* LAYER 1: Selected Hook Banner */}
                         <div
-                          ref={subtitleRef}
-                          key={`sub-${animKey}`}
-                          onMouseDown={(e) => {
-                            e.stopPropagation();
-                            handleDragStart(e.clientX, e.clientY, 'subtitle');
-                          }}
-                          onTouchStart={(e) => {
-                            if (e.touches.length === 1) {
-                              e.stopPropagation();
-                              handleDragStart(e.touches[0].clientX, e.touches[0].clientY, 'subtitle');
-                            }
-                          }}
+                          key={`banner-${animKey}`}
                           style={{
-                            left: `${subtitlePos.x}%`,
-                            top: `${subtitlePos.y}%`,
-                            width: '310px',
+                            left: `${hookLayout.centerX}%`,
+                            top: `${hookPos.y}%`,
+                            width: `${(360 * (hookLayout.widthPct / 100)).toFixed(1)}px`,
                             transform: `translate(-50%, -50%) scale(${previewWidth / 360})`,
                           }}
-                          className={`absolute z-20 rounded-[8px] bg-black/80 backdrop-blur-sm border px-2.5 py-1.5 text-center shadow-lg overflow-hidden cursor-grab active:cursor-grabbing touch-none ${
-                            dragTarget === 'subtitle'
-                              ? 'border-[#FF4800] ring-2 ring-[#FF4800]/50'
-                              : 'border-amber-400/60'
-                          }`}
+                          className="pointer-events-none absolute z-20 rounded-[9px] bg-white/95 backdrop-blur-md border-b-[2.5px] border-[#FF4800] px-3 py-2 text-center shadow-xl"
                         >
+                          <p className="text-[6px] font-black text-[#FF4800] uppercase tracking-[0.12em] leading-none whitespace-nowrap mb-1">
+                            SEARCH-QUERY OCR BANNER
+                          </p>
                           <p
-                            style={{ fontSize: `${(10 * subtitleScale).toFixed(2)}px` }}
-                            className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 font-black uppercase tracking-wide leading-snug pointer-events-none"
+                            style={{ fontSize: `${(10 * hookScale).toFixed(2)}px` }}
+                            className="font-black text-slate-900 uppercase tracking-tight leading-tight break-words"
                           >
-                            {visibleWords.map((word, idx) => (
-                              <span
-                                key={`${word}-${chunkStart + idx}`}
-                                className={
-                                  idx === localActiveIdx
-                                    ? 'text-[#FF4800] bg-white/95 px-1.5 py-0.5 rounded transition-colors'
-                                    : 'text-amber-300'
-                                }
-                              >
-                                {word}
-                              </span>
-                            ))}
+                            {config.ocrBannerTitle || hookTitle}
                           </p>
                         </div>
-                      );
-                    })()}
 
-                  {/* LAYER 3A: Selected Product Tub (Locked from Step 1 Position & Size) */}
-                  <div
-                    key={`tub-${animKey}`}
-                    style={{
-                      left: `${config.x}%`,
-                      top: `${config.y}%`,
-                      transform: `translate(-50%, -50%) rotate(${config.rotation}deg)`,
-                      width: `${config.scale * 45}%`,
-                    }}
-                    className="pointer-events-none absolute z-20 select-none animate-reel-tub"
-                  >
-                    {/* Studio Rim Light Glow Behind Tub */}
-                    {config.hasGlow && (
-                      <div className="pointer-events-none absolute -inset-2 rounded-full bg-[#FF4800]/30 blur-md" />
-                    )}
+                        {/* LAYER 2: Draggable Burned-In Kinetic Subtitles */}
+                        {showSubtitles &&
+                          subtitleWords.length > 0 &&
+                          (() => {
+                            const activeWordIdx = Math.floor(reelTime * 2.5) % subtitleWords.length;
+                            const chunkSize = 5;
+                            const chunkStart = Math.floor(activeWordIdx / chunkSize) * chunkSize;
+                            const visibleWords = subtitleWords.slice(
+                              chunkStart,
+                              chunkStart + chunkSize
+                            );
+                            const localActiveIdx = activeWordIdx - chunkStart;
+                            return (
+                              <div
+                                ref={subtitleRef}
+                                key={`sub-${animKey}`}
+                                onMouseDown={(e) => {
+                                  e.stopPropagation();
+                                  handleDragStart(e.clientX, e.clientY, 'subtitle');
+                                }}
+                                onTouchStart={(e) => {
+                                  if (e.touches.length === 1) {
+                                    e.stopPropagation();
+                                    handleDragStart(
+                                      e.touches[0].clientX,
+                                      e.touches[0].clientY,
+                                      'subtitle'
+                                    );
+                                  }
+                                }}
+                                style={{
+                                  left: `${subLayout.centerX}%`,
+                                  top: `${subLayout.centerY}%`,
+                                  width: `${(360 * (subLayout.widthPct / 100)).toFixed(1)}px`,
+                                  transform: `translate(-50%, -50%) scale(${previewWidth / 360})`,
+                                }}
+                                className={`absolute z-20 rounded-[8px] bg-black/80 backdrop-blur-sm border px-2.5 py-1.5 text-center shadow-lg overflow-hidden cursor-grab active:cursor-grabbing touch-none transition-[left,top,width] duration-150 ${
+                                  dragTarget === 'subtitle'
+                                    ? 'border-[#FF4800] ring-2 ring-[#FF4800]/50'
+                                    : 'border-amber-400/60'
+                                }`}
+                              >
+                                <p
+                                  style={{ fontSize: `${(10 * subtitleScale).toFixed(2)}px` }}
+                                  className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 font-black uppercase tracking-wide leading-snug pointer-events-none"
+                                >
+                                  {visibleWords.map((word, idx) => (
+                                    <span
+                                      key={`${word}-${chunkStart + idx}`}
+                                      className={
+                                        idx === localActiveIdx
+                                          ? 'text-[#FF4800] bg-white/95 px-1.5 py-0.5 rounded transition-colors'
+                                          : 'text-amber-300'
+                                      }
+                                    >
+                                      {word}
+                                    </span>
+                                  ))}
+                                </p>
+                              </div>
+                            );
+                          })()}
 
-                    {/* 4 Corner Safe-Zone Framing Brackets (Shown when Safe Zones ON) */}
-                    {showSafeZones && (
-                      <div className="pointer-events-none absolute -inset-1.5 z-30">
-                        <span className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-[#FF4800] rounded-tl" />
-                        <span className="absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 border-[#FF4800] rounded-tr" />
-                        <span className="absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-[#FF4800] rounded-bl" />
-                        <span className="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-[#FF4800] rounded-br" />
-                      </div>
-                    )}
+                        {/* LAYER 3A: Selected Product Tub (Locked from Step 1 Position & Size) */}
+                        <div
+                          key={`tub-${animKey}`}
+                          style={{
+                            left: `${config.x}%`,
+                            top: `${config.y}%`,
+                            transform: `translate(-50%, -50%) rotate(${config.rotation}deg)`,
+                            width: `${config.scale * 45}%`,
+                          }}
+                          className="pointer-events-none absolute z-20 select-none animate-reel-tub"
+                        >
+                          {/* Studio Rim Light Glow Behind Tub */}
+                          {config.hasGlow && (
+                            <div className="pointer-events-none absolute -inset-2 rounded-full bg-[#FF4800]/30 blur-md" />
+                          )}
 
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={selectedProduct.svgGraphic}
-                      alt={selectedProduct.name}
-                      draggable={false}
-                      className="relative z-10 w-full h-auto object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.8)] select-none pointer-events-none"
-                    />
-                  </div>
+                          {/* 4 Corner Safe-Zone Framing Brackets (Shown when Safe Zones ON) */}
+                          {showSafeZones && (
+                            <div className="pointer-events-none absolute -inset-1.5 z-30">
+                              <span className="absolute top-0 left-0 w-2.5 h-2.5 border-t-2 border-l-2 border-[#FF4800] rounded-tl" />
+                              <span className="absolute top-0 right-0 w-2.5 h-2.5 border-t-2 border-r-2 border-[#FF4800] rounded-tr" />
+                              <span className="absolute bottom-0 left-0 w-2.5 h-2.5 border-b-2 border-l-2 border-[#FF4800] rounded-bl" />
+                              <span className="absolute bottom-0 right-0 w-2.5 h-2.5 border-b-2 border-r-2 border-[#FF4800] rounded-br" />
+                            </div>
+                          )}
 
-                  {/* LAYER 3B: Draggable Promo Code Badge (Optional) */}
-                  {showDiscount && selectedPromoCode.trim() && (
-                    <div
-                      ref={promoRef}
-                      key={`promo-${animKey}-${selectedPromoCode}`}
-                      onMouseDown={(e) => {
-                        e.stopPropagation();
-                        handleDragStart(e.clientX, e.clientY, 'promo');
-                      }}
-                      onTouchStart={(e) => {
-                        if (e.touches.length === 1) {
-                          e.stopPropagation();
-                          handleDragStart(e.touches[0].clientX, e.touches[0].clientY, 'promo');
-                        }
-                      }}
-                      style={{
-                        left: `${promoPos.x}%`,
-                        top: `${promoPos.y}%`,
-                        maxWidth: '324px',
-                        transform: `translate(-50%, -50%) scale(${previewWidth / 360})`,
-                      }}
-                      className={`absolute z-20 rounded-[8px] bg-black/85 backdrop-blur-md border px-2.5 py-1.5 shadow-lg cursor-grab active:cursor-grabbing touch-none ${
-                        dragTarget === 'promo'
-                          ? 'border-[#FF4800] ring-2 ring-[#FF4800]/50'
-                          : 'border-white/20'
-                      }`}
-                    >
-                      <p
-                        style={{ fontSize: `${(9.5 * promoScale).toFixed(2)}px` }}
-                        className="font-mono font-black text-white truncate pointer-events-none"
-                      >
-                        CODE: <span className="text-[#FF4800]">{selectedPromoCode}</span>
-                      </p>
-                    </div>
-                  )}
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={selectedProduct.svgGraphic}
+                            alt={selectedProduct.name}
+                            draggable={false}
+                            className="relative z-10 w-full h-auto object-contain drop-shadow-[0_12px_20px_rgba(0,0,0,0.8)] select-none pointer-events-none"
+                          />
+                        </div>
+
+                        {/* LAYER 3B: Draggable Promo Code Badge (Optional) */}
+                        {showDiscount && selectedPromoCode.trim() && (
+                          <div
+                            ref={promoRef}
+                            key={`promo-${animKey}-${selectedPromoCode}`}
+                            onMouseDown={(e) => {
+                              e.stopPropagation();
+                              handleDragStart(e.clientX, e.clientY, 'promo');
+                            }}
+                            onTouchStart={(e) => {
+                              if (e.touches.length === 1) {
+                                e.stopPropagation();
+                                handleDragStart(
+                                  e.touches[0].clientX,
+                                  e.touches[0].clientY,
+                                  'promo'
+                                );
+                              }
+                            }}
+                            style={{
+                              left: `${promoLayout.centerX}%`,
+                              top: `${promoLayout.centerY}%`,
+                              maxWidth: `${(360 * (promoLayout.widthPct / 100)).toFixed(1)}px`,
+                              transform: `translate(-50%, -50%) scale(${previewWidth / 360})`,
+                            }}
+                            className={`absolute z-20 rounded-[8px] bg-black/85 backdrop-blur-md border px-2.5 py-1.5 shadow-lg cursor-grab active:cursor-grabbing touch-none transition-[left,top,max-width] duration-150 ${
+                              dragTarget === 'promo'
+                                ? 'border-[#FF4800] ring-2 ring-[#FF4800]/50'
+                                : 'border-white/20'
+                            }`}
+                          >
+                            <p
+                              style={{ fontSize: `${(9.5 * promoScale).toFixed(2)}px` }}
+                              className="font-mono font-black text-white truncate pointer-events-none"
+                            >
+                              CODE: <span className="text-[#FF4800]">{selectedPromoCode}</span>
+                            </p>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
 
                   {/* Safe Zones Overlay */}
                   {showSafeZones && (

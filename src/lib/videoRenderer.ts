@@ -1,4 +1,5 @@
 import { OverlayConfig, AllmaxProduct, RenderResult, MediaType, MediaItem } from '@/types';
+import { computeHookBoxLayout, computeSubtitleBoxLayout, computePromoBoxLayout } from '@/lib/hookLayout';
 import QRCode from 'qrcode';
 
 interface RenderOptions {
@@ -290,16 +291,59 @@ export function drawOverlayElements(
   // =========================================================================
   const s = Math.min(canvasWidth, canvasHeight) / 720;
 
-  // 1. Top SEARCH-QUERY OCR BANNER (respects hookX, hookY, hookScale)
-  if ((layerFilter === 'all' || layerFilter === 'banner') && config.ocrBannerTitle) {
+  const hookScale = config.hookScale ?? 1;
+  const hookLayout = config.ocrBannerTitle
+    ? computeHookBoxLayout({
+        hookX: config.hookX ?? 50,
+        hookY: config.hookY ?? 5.3,
+        hookScale,
+        productX: config.x,
+        productY: config.y,
+        productScale: config.scale,
+        hasProduct: Boolean(productImage),
+      })
+    : null;
+  const hookObstacle = hookLayout
+    ? {
+        x: hookLayout.centerX,
+        y: config.hookY ?? 5.3,
+        halfW: hookLayout.widthPct / 2,
+        halfH: 3.2 * Math.max(0.8, hookScale),
+      }
+    : null;
+
+  const subScale = config.subtitleScale ?? 1;
+  const subLayout = config.kineticSubtitle
+    ? computeSubtitleBoxLayout({
+        subtitleX: config.subtitleX ?? 50,
+        subtitleY: config.subtitleY ?? 48,
+        subtitleScale: subScale,
+        productX: config.x,
+        productY: config.y,
+        productScale: config.scale,
+        hasProduct: Boolean(productImage),
+        hookObstacle,
+      })
+    : null;
+  const subtitleObstacle = subLayout
+    ? {
+        x: subLayout.centerX,
+        y: subLayout.centerY,
+        halfW: subLayout.widthPct / 2,
+        halfH: 3.4 * Math.max(0.8, subScale),
+      }
+    : null;
+
+  // 1. Top SEARCH-QUERY OCR BANNER (respects hookX, hookY, hookScale & avoids overlapping product)
+  if ((layerFilter === 'all' || layerFilter === 'banner') && config.ocrBannerTitle && hookLayout) {
     ctx.save();
-    const cx = ((config.hookX ?? 50) / 100) * canvasWidth;
-    const cy = ((config.hookY ?? 16) / 100) * canvasHeight;
-    const hScale = config.hookScale ?? 1;
+    const hScale = hookScale;
+    const cx = (hookLayout.centerX / 100) * canvasWidth;
+    const cy = ((config.hookY ?? 5.3) / 100) * canvasHeight;
 
     ctx.translate(cx, cy);
 
-    const bannerW = canvasWidth * 0.88;
+    const bannerW = canvasWidth * (hookLayout.widthPct / 100);
     const titleFontSize = Math.round(20 * s * hScale);
     ctx.font = `900 ${titleFontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
 
@@ -352,13 +396,12 @@ export function drawOverlayElements(
     ctx.restore();
   }
 
-  // 2. Kinetic Subtitle Box (respects subtitleX, subtitleY, subtitleScale, clamped inside canvas)
-  if ((layerFilter === 'all' || layerFilter === 'subtitle') && config.kineticSubtitle) {
+  // 2. Kinetic Subtitle Box (respects subtitleX, subtitleY, subtitleScale, clamped inside canvas, avoids product & hook)
+  if ((layerFilter === 'all' || layerFilter === 'subtitle') && config.kineticSubtitle && subLayout) {
     const words = config.kineticSubtitle.trim().toUpperCase().split(/\s+/).filter(Boolean);
     if (words.length > 0) {
       ctx.save();
-      const subScale = config.subtitleScale ?? 1;
-      const subW = canvasWidth * 0.86;
+      const subW = canvasWidth * (subLayout.widthPct / 100);
       const chunkSize = 5;
       const activeWordIdx = Math.floor(Math.max(0, timeSec) * 2.5) % words.length;
       const chunkStart = Math.floor(activeWordIdx / chunkSize) * chunkSize;
@@ -389,8 +432,8 @@ export function drawOverlayElements(
       const lineH = Math.round(fontSize + 14 * s);
       const subH = Math.round(24 * s + lines.length * lineH);
 
-      const rawCx = ((config.subtitleX ?? 50) / 100) * canvasWidth;
-      const rawCy = ((config.subtitleY ?? 48) / 100) * canvasHeight;
+      const rawCx = (subLayout.centerX / 100) * canvasWidth;
+      const rawCy = (subLayout.centerY / 100) * canvasHeight;
       const pad = 12 * s;
       const cx = Math.max(subW / 2 + pad, Math.min(canvasWidth - subW / 2 - pad, rawCx));
       const cy = Math.max(subH / 2 + pad, Math.min(canvasHeight - subH / 2 - pad, rawCy));
@@ -445,11 +488,24 @@ export function drawOverlayElements(
     let fontPx = Math.round(18 * s * pScale);
     const prefix = 'CODE: ';
     const codeText = config.promoCodeText;
-    const maxLockW = canvasWidth * 0.9;
     const padX = 22 * s;
     ctx.font = `900 ${fontPx}px monospace`;
     let prefixW = ctx.measureText(prefix).width;
     let codeW = ctx.measureText(codeText).width;
+    const estHalfWPct = Math.min(44, (((prefixW + codeW + padX * 2) / canvasWidth) * 100) / 2);
+    const promoLayout = computePromoBoxLayout({
+      promoX: config.promoX ?? 50,
+      promoY: config.promoY ?? 84,
+      promoScale: pScale,
+      promoHalfWPct: estHalfWPct,
+      productX: config.x,
+      productY: config.y,
+      productScale: config.scale,
+      hasProduct: Boolean(productImage),
+      hookObstacle,
+      subtitleObstacle,
+    });
+    const maxLockW = canvasWidth * (promoLayout.widthPct / 100);
     while (prefixW + codeW + padX * 2 > maxLockW && fontPx > Math.round(11 * s)) {
       fontPx -= 1;
       ctx.font = `900 ${fontPx}px monospace`;
@@ -460,8 +516,8 @@ export function drawOverlayElements(
     const lockW = Math.min(maxLockW, Math.max(160 * s, prefixW + codeW + padX * 2));
     const lockH = Math.round(fontPx + 28 * s);
 
-    const rawCx = ((config.promoX ?? 50) / 100) * canvasWidth;
-    const rawCy = ((config.promoY ?? 84) / 100) * canvasHeight;
+    const rawCx = (promoLayout.centerX / 100) * canvasWidth;
+    const rawCy = (promoLayout.centerY / 100) * canvasHeight;
     const pad = 12 * s;
     const cx = Math.max(lockW / 2 + pad, Math.min(canvasWidth - lockW / 2 - pad, rawCx));
     const cy = Math.max(lockH / 2 + pad, Math.min(canvasHeight - lockH / 2 - pad, rawCy));

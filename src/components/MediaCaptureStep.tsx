@@ -26,6 +26,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { AllmaxProduct, MediaItem, SearchIntentHook } from '@/types';
+import { computeHookBoxLayout } from '@/lib/hookLayout';
 import {
   ALLMAX_PRODUCTS,
   EMPTY_PRODUCT_FALLBACK,
@@ -1549,32 +1550,45 @@ export const MediaCaptureStep: React.FC<MediaCaptureStepProps> = ({
                 )}
 
                 {/* Draggable Hook Banner Overlay */}
-                <div
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    hookPreviewRef.current?.setPointerCapture(e.pointerId);
-                    setIsDraggingHook(true);
-                  }}
-                  style={{
-                    left: `${hookX}%`,
-                    top: `${hookY}%`,
-                    width: '317px',
-                    transform: `translate(-50%, -50%) scale(${hookPreviewWidth / 360})`,
-                  }}
-                  className={`absolute z-20 select-none touch-none cursor-grab active:cursor-grabbing rounded-[9px] bg-white/95 backdrop-blur-md border-b-[2.5px] border-[#FF4800] px-3 py-2 text-center shadow-xl ${
-                    isDraggingHook ? 'ring-2 ring-[#FF4800]' : ''
-                  }`}
-                >
-                  <p className="text-[6px] font-black text-[#FF4800] uppercase tracking-[0.12em] leading-none whitespace-nowrap mb-1">
-                    SEARCH-QUERY OCR BANNER
-                  </p>
-                  <p
-                    style={{ fontSize: `${(10 * hookScale).toFixed(2)}px` }}
-                    className="font-black text-slate-900 uppercase tracking-tight leading-tight break-words"
-                  >
-                    {activeHook.title}
-                  </p>
-                </div>
+                {(() => {
+                  const hookLayout = computeHookBoxLayout({
+                    hookX,
+                    hookY,
+                    hookScale,
+                    productX: overlayX,
+                    productY: overlayY,
+                    productScale: overlayScale,
+                    hasProduct: Boolean(selectedProduct.svgGraphic),
+                  });
+                  return (
+                    <div
+                      onPointerDown={(e) => {
+                        e.stopPropagation();
+                        hookPreviewRef.current?.setPointerCapture(e.pointerId);
+                        setIsDraggingHook(true);
+                      }}
+                      style={{
+                        left: `${hookLayout.centerX}%`,
+                        top: `${hookY}%`,
+                        width: `${(360 * (hookLayout.widthPct / 100)).toFixed(1)}px`,
+                        transform: `translate(-50%, -50%) scale(${hookPreviewWidth / 360})`,
+                      }}
+                      className={`absolute z-20 select-none touch-none cursor-grab active:cursor-grabbing rounded-[9px] bg-white/95 backdrop-blur-md border-b-[2.5px] border-[#FF4800] px-3 py-2 text-center shadow-xl ${
+                        isDraggingHook ? 'ring-2 ring-[#FF4800]' : ''
+                      }`}
+                    >
+                      <p className="text-[6px] font-black text-[#FF4800] uppercase tracking-[0.12em] leading-none whitespace-nowrap mb-1">
+                        SEARCH-QUERY OCR BANNER
+                      </p>
+                      <p
+                        style={{ fontSize: `${(10 * hookScale).toFixed(2)}px` }}
+                        className="font-black text-slate-900 uppercase tracking-tight leading-tight break-words"
+                      >
+                        {activeHook.title}
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
