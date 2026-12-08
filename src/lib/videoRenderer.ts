@@ -352,20 +352,51 @@ export function drawOverlayElements(
     ctx.restore();
   }
 
-  // 2. Kinetic Subtitle Box (respects subtitleX, subtitleY, subtitleScale)
+  // 2. Kinetic Subtitle Box (respects subtitleX, subtitleY, subtitleScale, clamped inside canvas)
   if ((layerFilter === 'all' || layerFilter === 'subtitle') && config.kineticSubtitle) {
     const words = config.kineticSubtitle.trim().toUpperCase().split(/\s+/).filter(Boolean);
     if (words.length > 0) {
       ctx.save();
-      const cx = ((config.subtitleX ?? 50) / 100) * canvasWidth;
-      const cy = ((config.subtitleY ?? 48) / 100) * canvasHeight;
       const subScale = config.subtitleScale ?? 1;
+      const subW = canvasWidth * 0.86;
+      const chunkSize = 5;
+      const activeWordIdx = Math.floor(Math.max(0, timeSec) * 2.5) % words.length;
+      const chunkStart = Math.floor(activeWordIdx / chunkSize) * chunkSize;
+      const visibleWords = words.slice(chunkStart, chunkStart + chunkSize);
+      const localActiveIdx = activeWordIdx - chunkStart;
+
+      const fontSize = Math.round(20 * s * subScale);
+      const maxTextW = subW - 32 * s;
+      const gap = 10 * s;
+      ctx.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+
+      // Wrap words into lines so they never overflow subW
+      const lines: { word: string; isActive: boolean; width: number }[][] = [[]];
+      let curLineW = 0;
+      visibleWords.forEach((word, idx) => {
+        const wWidth = ctx.measureText(word).width;
+        const curLine = lines[lines.length - 1];
+        const needed = curLine.length > 0 ? gap + wWidth : wWidth;
+        if (curLine.length > 0 && curLineW + needed > maxTextW) {
+          lines.push([{ word, isActive: idx === localActiveIdx, width: wWidth }]);
+          curLineW = wWidth;
+        } else {
+          curLine.push({ word, isActive: idx === localActiveIdx, width: wWidth });
+          curLineW += needed;
+        }
+      });
+
+      const lineH = Math.round(fontSize + 14 * s);
+      const subH = Math.round(24 * s + lines.length * lineH);
+
+      const rawCx = ((config.subtitleX ?? 50) / 100) * canvasWidth;
+      const rawCy = ((config.subtitleY ?? 48) / 100) * canvasHeight;
+      const pad = 12 * s;
+      const cx = Math.max(subW / 2 + pad, Math.min(canvasWidth - subW / 2 - pad, rawCx));
+      const cy = Math.max(subH / 2 + pad, Math.min(canvasHeight - subH / 2 - pad, rawCy));
 
       ctx.translate(cx, cy);
-      ctx.scale(subScale, subScale);
 
-      const subW = canvasWidth * 0.86;
-      const subH = Math.round(68 * s);
       const subX = -subW / 2;
       const subY = -subH / 2;
 
@@ -378,71 +409,65 @@ export function drawOverlayElements(
       roundRect(ctx, subX, subY, subW, subH, 16 * s);
       ctx.stroke();
 
-      const chunkSize = 5;
-      const activeWordIdx = Math.floor(Math.max(0, timeSec) * 2.5) % words.length;
-      const chunkStart = Math.floor(activeWordIdx / chunkSize) * chunkSize;
-      const visibleWords = words.slice(chunkStart, chunkStart + chunkSize);
-      const localActiveIdx = activeWordIdx - chunkStart;
-
-      // Auto-fit font size so 5 words never overflow subW
-      let fontSize = Math.round(20 * s);
-      const maxTextW = subW - 32 * s;
-      const gap = 10 * s;
-      ctx.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      let totalW =
-        visibleWords.reduce((acc, w) => acc + ctx.measureText(w).width, 0) +
-        Math.max(0, visibleWords.length - 1) * gap;
-      while (totalW > maxTextW && fontSize > Math.round(12 * s)) {
-        fontSize -= 1;
-        ctx.font = `900 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-        totalW =
-          visibleWords.reduce((acc, w) => acc + ctx.measureText(w).width, 0) +
-          Math.max(0, visibleWords.length - 1) * gap;
-      }
-
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      let curX = -totalW / 2;
-      const centerY = 0;
+      const startY = subY + 12 * s + lineH / 2;
 
-      visibleWords.forEach((word, idx) => {
-        const wWidth = ctx.measureText(word).width;
-        if (idx === localActiveIdx) {
-          const padX = 7 * s;
-          const pillH = Math.round(fontSize + 10 * s);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-          roundRect(ctx, curX - padX, centerY - pillH / 2, wWidth + padX * 2, pillH, 7 * s);
-          ctx.fill();
-          ctx.fillStyle = '#FF4800';
-        } else {
-          ctx.fillStyle = '#FBBF24';
-        }
-        ctx.fillText(word, curX, centerY + 1 * s);
-        curX += wWidth + gap;
+      lines.forEach((line, lineIdx) => {
+        const lineW =
+          line.reduce((acc, item) => acc + item.width, 0) + Math.max(0, line.length - 1) * gap;
+        let curX = -lineW / 2;
+        const centerY = startY + lineIdx * lineH;
+
+        line.forEach((item) => {
+          if (item.isActive) {
+            const padX = 7 * s;
+            const pillH = Math.round(fontSize + 10 * s);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+            roundRect(ctx, curX - padX, centerY - pillH / 2, item.width + padX * 2, pillH, 7 * s);
+            ctx.fill();
+            ctx.fillStyle = '#FF4800';
+          } else {
+            ctx.fillStyle = '#FBBF24';
+          }
+          ctx.fillText(item.word, curX, centerY + 1 * s);
+          curX += item.width + gap;
+        });
       });
       ctx.restore();
     }
   }
 
-  // 3. Promo Code Pill (respects promoX, promoY, promoScale)
+  // 3. Promo Code Pill (respects promoX, promoY, promoScale, clamped inside canvas)
   if ((layerFilter === 'all' || layerFilter === 'promo') && config.promoCodeText) {
     ctx.save();
-    const cx = ((config.promoX ?? 50) / 100) * canvasWidth;
-    const cy = ((config.promoY ?? 84) / 100) * canvasHeight;
     const pScale = config.promoScale ?? 1;
-
-    ctx.translate(cx, cy);
-    ctx.scale(pScale, pScale);
-
-    const fontPx = Math.round(18 * s);
-    ctx.font = `900 ${fontPx}px monospace`;
+    let fontPx = Math.round(18 * s * pScale);
     const prefix = 'CODE: ';
     const codeText = config.promoCodeText;
-    const prefixW = ctx.measureText(prefix).width;
-    const codeW = ctx.measureText(codeText).width;
+    const maxLockW = canvasWidth * 0.9;
     const padX = 22 * s;
-    const lockW = Math.min(canvasWidth * 0.82, Math.max(180 * s, prefixW + codeW + padX * 2));
-    const lockH = Math.round(48 * s);
+    ctx.font = `900 ${fontPx}px monospace`;
+    let prefixW = ctx.measureText(prefix).width;
+    let codeW = ctx.measureText(codeText).width;
+    while (prefixW + codeW + padX * 2 > maxLockW && fontPx > Math.round(11 * s)) {
+      fontPx -= 1;
+      ctx.font = `900 ${fontPx}px monospace`;
+      prefixW = ctx.measureText(prefix).width;
+      codeW = ctx.measureText(codeText).width;
+    }
+
+    const lockW = Math.min(maxLockW, Math.max(160 * s, prefixW + codeW + padX * 2));
+    const lockH = Math.round(fontPx + 28 * s);
+
+    const rawCx = ((config.promoX ?? 50) / 100) * canvasWidth;
+    const rawCy = ((config.promoY ?? 84) / 100) * canvasHeight;
+    const pad = 12 * s;
+    const cx = Math.max(lockW / 2 + pad, Math.min(canvasWidth - lockW / 2 - pad, rawCx));
+    const cy = Math.max(lockH / 2 + pad, Math.min(canvasHeight - lockH / 2 - pad, rawCy));
+
+    ctx.translate(cx, cy);
+
     const lockX = -lockW / 2;
     const lockY = -lockH / 2;
 

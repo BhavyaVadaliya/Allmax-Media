@@ -103,6 +103,8 @@ export const ProductOverlayStudio = forwardRef<
     const [reelTime, setReelTime] = useState<number>(0);
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const containerRef = useRef<HTMLDivElement | null>(null);
+    const promoRef = useRef<HTMLDivElement | null>(null);
+    const subtitleRef = useRef<HTMLDivElement | null>(null);
     const captionRef = useRef<HTMLTextAreaElement | null>(null);
 
     const hookTitle = selectedHook?.title || 'POST-WORKOUT RECOVERY HACK!';
@@ -166,10 +168,76 @@ export const ProductOverlayStudio = forwardRef<
     };
     const hookScale = initialProduct?.hookScale ?? 1;
     const [previewWidth, setPreviewWidth] = useState<number>(240);
-    const [promoPos, setPromoPos] = useState<{ x: number; y: number }>({ x: 50, y: 84 });
+    const getMeasuredHalfPct = (el: HTMLDivElement | null, fallbackW: number, fallbackH: number) => {
+      const container = containerRef.current;
+      if (!el || !container || container.clientWidth === 0 || container.clientHeight === 0) {
+        return { halfW: fallbackW, halfH: fallbackH };
+      }
+      const cRect = container.getBoundingClientRect();
+      const eRect = el.getBoundingClientRect();
+      return {
+        halfW: Math.min(46, (eRect.width / cRect.width) * 50),
+        halfH: Math.min(44, (eRect.height / cRect.height) * 50),
+      };
+    };
+
+    const getPromoPresetPos = useCallback(
+      (
+        corner: 'Top-L' | 'Top-R' | 'Center' | 'Bot-L' | 'Bot-R',
+        scale: number
+      ): { x: number; y: number } => {
+        const { halfW, halfH } = getMeasuredHalfPct(
+          promoRef.current,
+          Math.min(44, 21 * scale),
+          2.2 * scale
+        );
+        const padX = 3;
+        const padY = 2.5;
+        switch (corner) {
+          case 'Top-L':
+            return { x: +Math.min(50, halfW + padX).toFixed(1), y: +Math.min(50, halfH + padY).toFixed(1) };
+          case 'Top-R':
+            return { x: +Math.max(50, 100 - halfW - padX).toFixed(1), y: +Math.min(50, halfH + padY).toFixed(1) };
+          case 'Center':
+            return { x: 50, y: 50 };
+          case 'Bot-L':
+            return { x: +Math.min(50, halfW + padX).toFixed(1), y: +Math.max(50, 100 - halfH - padY).toFixed(1) };
+          case 'Bot-R':
+            return { x: +Math.max(50, 100 - halfW - padX).toFixed(1), y: +Math.max(50, 100 - halfH - padY).toFixed(1) };
+        }
+      },
+      []
+    );
+
+    const getSubtitlePresetY = useCallback(
+      (preset: 'Top' | 'Middle' | 'Bottom', scale: number): number => {
+        const { halfH } = getMeasuredHalfPct(subtitleRef.current, 44, 3.2 * scale);
+        const padY = 2.5;
+        switch (preset) {
+          case 'Top':
+            return +Math.min(50, halfH + padY).toFixed(1);
+          case 'Middle':
+            return 50;
+          case 'Bottom':
+            return +Math.max(50, 100 - halfH - padY).toFixed(1);
+        }
+      },
+      []
+    );
+
+    const [promoPos, setPromoPos] = useState<{ x: number; y: number }>({ x: 74, y: 94 });
     const [promoScale, setPromoScale] = useState<number>(1);
-    const [subtitlePos, setSubtitlePos] = useState<{ x: number; y: number }>({ x: 50, y: 48 });
+    const [activePromoPreset, setActivePromoPreset] = useState<
+      'Top-L' | 'Top-R' | 'Center' | 'Bot-L' | 'Bot-R' | null
+    >('Bot-R');
+    const [subtitlePos, setSubtitlePos] = useState<{ x: number; y: number }>({
+      x: 50,
+      y: 94,
+    });
     const [subtitleScale, setSubtitleScale] = useState<number>(1);
+    const [activeSubtitlePreset, setActiveSubtitlePreset] = useState<
+      'Top' | 'Middle' | 'Bottom' | null
+    >('Bottom');
 
     useEffect(() => {
       const el = containerRef.current;
@@ -182,6 +250,22 @@ export const ProductOverlayStudio = forwardRef<
       ro.observe(el);
       return () => ro.disconnect();
     }, [previewTab]);
+
+    useEffect(() => {
+      if (!showDiscount || !activePromoPreset) return;
+      const raf = requestAnimationFrame(() => {
+        setPromoPos(getPromoPresetPos(activePromoPreset, promoScale));
+      });
+      return () => cancelAnimationFrame(raf);
+    }, [showDiscount, selectedPromoCode, promoScale, previewWidth, activePromoPreset, getPromoPresetPos]);
+
+    useEffect(() => {
+      if (!showSubtitles || !activeSubtitlePreset) return;
+      const raf = requestAnimationFrame(() => {
+        setSubtitlePos({ x: 50, y: getSubtitlePresetY(activeSubtitlePreset, subtitleScale) });
+      });
+      return () => cancelAnimationFrame(raf);
+    }, [showSubtitles, subtitleText, reelTime, subtitleScale, previewWidth, activeSubtitlePreset, getSubtitlePresetY]);
 
     useEffect(() => {
       setConfig((prev) => ({
@@ -256,13 +340,22 @@ export const ProductOverlayStudio = forwardRef<
         const rect = containerRef.current.getBoundingClientRect();
         const deltaX = ((clientX - dragStartRef.current.clientX) / rect.width) * 100;
         const deltaY = ((clientY - dragStartRef.current.clientY) / rect.height) * 100;
-        const nx = Math.max(14, Math.min(86, dragStartRef.current.startX + deltaX));
-        const ny = Math.max(12, Math.min(88, dragStartRef.current.startY + deltaY));
+        const target = dragStartRef.current.target;
+        const { halfW, halfH } =
+          target === 'promo'
+            ? getMeasuredHalfPct(promoRef.current, 21, 2.2)
+            : getMeasuredHalfPct(subtitleRef.current, 44, 3.2);
+        const minX = Math.min(48, halfW + 1.5);
+        const minY = Math.min(46, halfH + 1.5);
+        const nx = Math.max(minX, Math.min(100 - minX, dragStartRef.current.startX + deltaX));
+        const ny = Math.max(minY, Math.min(100 - minY, dragStartRef.current.startY + deltaY));
 
-        if (dragStartRef.current.target === 'promo') {
-          setPromoPos({ x: nx, y: ny });
+        if (target === 'promo') {
+          setActivePromoPreset(null);
+          setPromoPos({ x: +nx.toFixed(1), y: +ny.toFixed(1) });
         } else {
-          setSubtitlePos({ x: nx, y: ny });
+          setActiveSubtitlePreset(null);
+          setSubtitlePos({ x: +nx.toFixed(1), y: +ny.toFixed(1) });
         }
       },
       [dragTarget]
@@ -527,6 +620,7 @@ export const ProductOverlayStudio = forwardRef<
                       const localActiveIdx = activeWordIdx - chunkStart;
                       return (
                         <div
+                          ref={subtitleRef}
                           key={`sub-${animKey}`}
                           onMouseDown={(e) => {
                             e.stopPropagation();
@@ -541,15 +635,19 @@ export const ProductOverlayStudio = forwardRef<
                           style={{
                             left: `${subtitlePos.x}%`,
                             top: `${subtitlePos.y}%`,
-                            transform: `translate(-50%, -50%) scale(${subtitleScale})`,
+                            width: '310px',
+                            transform: `translate(-50%, -50%) scale(${previewWidth / 360})`,
                           }}
-                          className={`absolute z-20 w-[86%] rounded-xl bg-black/80 backdrop-blur-sm border px-3 py-1.5 text-center shadow-lg overflow-hidden cursor-grab active:cursor-grabbing touch-none ${
+                          className={`absolute z-20 rounded-[8px] bg-black/80 backdrop-blur-sm border px-2.5 py-1.5 text-center shadow-lg overflow-hidden cursor-grab active:cursor-grabbing touch-none ${
                             dragTarget === 'subtitle'
                               ? 'border-[#FF4800] ring-2 ring-[#FF4800]/50'
                               : 'border-amber-400/60'
                           }`}
                         >
-                          <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 text-[11px] sm:text-xs font-black uppercase tracking-wide leading-snug pointer-events-none">
+                          <p
+                            style={{ fontSize: `${(10 * subtitleScale).toFixed(2)}px` }}
+                            className="flex flex-wrap items-center justify-center gap-x-1 gap-y-0.5 font-black uppercase tracking-wide leading-snug pointer-events-none"
+                          >
                             {visibleWords.map((word, idx) => (
                               <span
                                 key={`${word}-${chunkStart + idx}`}
@@ -605,6 +703,7 @@ export const ProductOverlayStudio = forwardRef<
                   {/* LAYER 3B: Draggable Promo Code Badge (Optional) */}
                   {showDiscount && selectedPromoCode.trim() && (
                     <div
+                      ref={promoRef}
                       key={`promo-${animKey}-${selectedPromoCode}`}
                       onMouseDown={(e) => {
                         e.stopPropagation();
@@ -619,15 +718,19 @@ export const ProductOverlayStudio = forwardRef<
                       style={{
                         left: `${promoPos.x}%`,
                         top: `${promoPos.y}%`,
-                        transform: `translate(-50%, -50%) scale(${promoScale})`,
+                        maxWidth: '324px',
+                        transform: `translate(-50%, -50%) scale(${previewWidth / 360})`,
                       }}
-                      className={`absolute z-20 max-w-[82%] rounded-xl bg-black/85 backdrop-blur-md border px-3 py-1.5 shadow-lg cursor-grab active:cursor-grabbing touch-none ${
+                      className={`absolute z-20 rounded-[8px] bg-black/85 backdrop-blur-md border px-2.5 py-1.5 shadow-lg cursor-grab active:cursor-grabbing touch-none ${
                         dragTarget === 'promo'
                           ? 'border-[#FF4800] ring-2 ring-[#FF4800]/50'
                           : 'border-white/20'
                       }`}
                     >
-                      <p className="text-[11px] font-mono font-black text-white truncate pointer-events-none">
+                      <p
+                        style={{ fontSize: `${(9.5 * promoScale).toFixed(2)}px` }}
+                        className="font-mono font-black text-white truncate pointer-events-none"
+                      >
                         CODE: <span className="text-[#FF4800]">{selectedPromoCode}</span>
                       </p>
                     </div>
@@ -804,27 +907,26 @@ export const ProductOverlayStudio = forwardRef<
                   </span>
                 </div>
                 <div className="grid grid-cols-5 gap-1.5">
-                  {[
-                    { label: 'Top-L', x: 26, y: 24 },
-                    { label: 'Top-R', x: 74, y: 24 },
-                    { label: 'Center', x: 50, y: 50 },
-                    { label: 'Bot-L', x: 26, y: 84 },
-                    { label: 'Bot-R', x: 74, y: 84 },
-                  ].map((pos) => {
+                  {(['Top-L', 'Top-R', 'Center', 'Bot-L', 'Bot-R'] as const).map((corner) => {
+                    const pos = getPromoPresetPos(corner, promoScale);
                     const active =
-                      Math.abs(promoPos.x - pos.x) < 6 && Math.abs(promoPos.y - pos.y) < 6;
+                      activePromoPreset === corner ||
+                      (Math.abs(promoPos.x - pos.x) < 5 && Math.abs(promoPos.y - pos.y) < 5);
                     return (
                       <button
-                        key={pos.label}
+                        key={corner}
                         type="button"
-                        onClick={() => setPromoPos({ x: pos.x, y: pos.y })}
+                        onClick={() => {
+                          setActivePromoPreset(corner);
+                          setPromoPos(pos);
+                        }}
                         className={`py-1.5 px-1 rounded-xl text-[10px] font-black border text-center transition-all active:scale-95 ${
                           active
                             ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
                             : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
                         }`}
                       >
-                        {pos.label}
+                        {corner}
                       </button>
                     );
                   })}
@@ -838,7 +940,11 @@ export const ProductOverlayStudio = forwardRef<
                   <div className="flex items-center space-x-2 flex-1 justify-end">
                     <button
                       type="button"
-                      onClick={() => setPromoScale((s) => Math.max(0.7, +(s - 0.05).toFixed(2)))}
+                      onClick={() => {
+                        const nextScale = Math.max(0.7, +(promoScale - 0.05).toFixed(2));
+                        setPromoScale(nextScale);
+                        if (activePromoPreset) setPromoPos(getPromoPresetPos(activePromoPreset, nextScale));
+                      }}
                       className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
                       title="Decrease Promo Size"
                     >
@@ -850,13 +956,21 @@ export const ProductOverlayStudio = forwardRef<
                       max={1.5}
                       step={0.05}
                       value={promoScale}
-                      onChange={(e) => setPromoScale(+parseFloat(e.target.value).toFixed(2))}
+                      onChange={(e) => {
+                        const nextScale = +parseFloat(e.target.value).toFixed(2);
+                        setPromoScale(nextScale);
+                        if (activePromoPreset) setPromoPos(getPromoPresetPos(activePromoPreset, nextScale));
+                      }}
                       className="w-full max-w-[110px] accent-[#FF4800] cursor-pointer"
                       aria-label="Promo Size"
                     />
                     <button
                       type="button"
-                      onClick={() => setPromoScale((s) => Math.min(1.5, +(s + 0.05).toFixed(2)))}
+                      onClick={() => {
+                        const nextScale = Math.min(1.5, +(promoScale + 0.05).toFixed(2));
+                        setPromoScale(nextScale);
+                        if (activePromoPreset) setPromoPos(getPromoPresetPos(activePromoPreset, nextScale));
+                      }}
                       className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
                       title="Increase Promo Size"
                     >
@@ -934,24 +1048,25 @@ export const ProductOverlayStudio = forwardRef<
                   </span>
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
-                  {[
-                    { label: 'Top', x: 50, y: 28 },
-                    { label: 'Middle', x: 50, y: 48 },
-                    { label: 'Bottom', x: 50, y: 72 },
-                  ].map((pos) => {
-                    const active = Math.abs(subtitlePos.y - pos.y) < 6;
+                  {(['Top', 'Middle', 'Bottom'] as const).map((preset) => {
+                    const presetY = getSubtitlePresetY(preset, subtitleScale);
+                    const active =
+                      activeSubtitlePreset === preset || Math.abs(subtitlePos.y - presetY) < 5;
                     return (
                       <button
-                        key={pos.label}
+                        key={preset}
                         type="button"
-                        onClick={() => setSubtitlePos({ x: pos.x, y: pos.y })}
+                        onClick={() => {
+                          setActiveSubtitlePreset(preset);
+                          setSubtitlePos({ x: 50, y: presetY });
+                        }}
                         className={`py-1.5 px-2 rounded-xl text-[10px] font-black border text-center transition-all active:scale-95 ${
                           active
                             ? 'bg-[#FF4800] text-white border-[#FF4800] shadow-sm'
                             : 'bg-[#F8FAFC] text-slate-700 border-slate-200 hover:border-slate-300'
                         }`}
                       >
-                        {pos.label}
+                        {preset}
                       </button>
                     );
                   })}
@@ -965,7 +1080,16 @@ export const ProductOverlayStudio = forwardRef<
                   <div className="flex items-center space-x-2 flex-1 justify-end">
                     <button
                       type="button"
-                      onClick={() => setSubtitleScale((s) => Math.max(0.7, +(s - 0.05).toFixed(2)))}
+                      onClick={() => {
+                        const nextScale = Math.max(0.7, +(subtitleScale - 0.05).toFixed(2));
+                        setSubtitleScale(nextScale);
+                        if (activeSubtitlePreset) {
+                          setSubtitlePos({
+                            x: 50,
+                            y: getSubtitlePresetY(activeSubtitlePreset, nextScale),
+                          });
+                        }
+                      }}
                       className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
                       title="Decrease Subtitle Size"
                     >
@@ -977,13 +1101,31 @@ export const ProductOverlayStudio = forwardRef<
                       max={1.4}
                       step={0.05}
                       value={subtitleScale}
-                      onChange={(e) => setSubtitleScale(+parseFloat(e.target.value).toFixed(2))}
+                      onChange={(e) => {
+                        const nextScale = +parseFloat(e.target.value).toFixed(2);
+                        setSubtitleScale(nextScale);
+                        if (activeSubtitlePreset) {
+                          setSubtitlePos({
+                            x: 50,
+                            y: getSubtitlePresetY(activeSubtitlePreset, nextScale),
+                          });
+                        }
+                      }}
                       className="w-full max-w-[110px] accent-[#FF4800] cursor-pointer"
                       aria-label="Subtitle Size"
                     />
                     <button
                       type="button"
-                      onClick={() => setSubtitleScale((s) => Math.min(1.4, +(s + 0.05).toFixed(2)))}
+                      onClick={() => {
+                        const nextScale = Math.min(1.4, +(subtitleScale + 0.05).toFixed(2));
+                        setSubtitleScale(nextScale);
+                        if (activeSubtitlePreset) {
+                          setSubtitlePos({
+                            x: 50,
+                            y: getSubtitlePresetY(activeSubtitlePreset, nextScale),
+                          });
+                        }
+                      }}
                       className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center justify-center shrink-0 active:scale-95"
                       title="Increase Subtitle Size"
                     >
