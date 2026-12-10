@@ -360,3 +360,36 @@ input[type="range"]::-webkit-slider-thumb:active {
   opacity: 0;
   animation: reelFadeUp 0.45s ease-out 1.0s forwards;
 }
+
+/* Home Clock Dial Animations */
+@keyframes clockArcSweep {
+  0% {
+    stroke-dashoffset: 119.4;
+  }
+  85% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes clockHandSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  85% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-clock-arc {
+  animation: clockArcSweep 5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-clock-hand {
+  animation: clockHandSpin 5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}

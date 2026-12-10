@@ -78,10 +78,77 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             videos.
           </p>
 
-          {/* Glowing App-Theme Progress Bar */}
-          <div className="pt-1 px-1">
-            <div className="h-2 w-full rounded-full bg-white/10 border border-white/15 overflow-hidden">
-              <div className="h-full w-1/3 rounded-full bg-gradient-to-r from-[#FF4800] to-[#FF7A2F] shadow-[0_0_14px_#FF4800]" />
+          {/* Analog Chronograph Clock 60-Second Card */}
+          <div className="pt-0.5">
+            <div className="w-full rounded-2xl px-3.5 py-2.5 bg-gradient-to-r from-[#131B2E]/95 via-[#0E1525]/95 to-[#1A1315]/95 border border-white/15 shadow-[0_10px_28px_-10px_rgba(0,0,0,0.8)] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {/* 48x48 Analog Clock Dial */}
+                <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
+                  <svg viewBox="0 0 48 48" className="w-full h-full">
+                    {/* Outer Bezel */}
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r="21"
+                      fill="#080C16"
+                      stroke="rgba(255,255,255,0.16)"
+                      strokeWidth="1.5"
+                    />
+                    {/* 12 Clock Hour Ticks */}
+                    {[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((deg) => {
+                      const isMajor = deg % 90 === 0;
+                      return (
+                        <line
+                          key={deg}
+                          x1="24"
+                          y1={isMajor ? '5.5' : '6.5'}
+                          x2="24"
+                          y2={isMajor ? '9.5' : '8.5'}
+                          stroke={isMajor ? '#FF6A2B' : 'rgba(255,255,255,0.35)'}
+                          strokeWidth={isMajor ? '1.6' : '1'}
+                          strokeLinecap="round"
+                          transform={`rotate(${deg} 24 24)`}
+                        />
+                      );
+                    })}
+                    {/* Sweeping 60s Arc */}
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r="19"
+                      fill="none"
+                      stroke="#FF4800"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeDasharray="119.4"
+                      transform="rotate(-90 24 24)"
+                      className="animate-clock-arc"
+                    />
+                  </svg>
+                  {/* Rotating Analog Second Hand */}
+                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center animate-clock-hand">
+                    <span className="w-[2px] h-4 bg-[#FF4800] rounded-full -translate-y-2 shadow-[0_0_6px_#FF4800]" />
+                  </span>
+                  {/* Center Clock Pivot */}
+                  <span className="pointer-events-none absolute w-2 h-2 rounded-full bg-white border-[1.5px] border-[#FF4800]" />
+                </div>
+
+                <div className="text-left min-w-0">
+                  <p className="text-[13px] font-black text-white tracking-tight leading-tight">
+                    Reel Ready in <span className="text-[#FF6A2B]">60 Seconds</span>
+                  </p>
+                  <p className="text-[10px] font-semibold text-slate-400 mt-0.5">
+                    Record · Package · Post
+                  </p>
+                </div>
+              </div>
+
+              {/* Crisp Digital Clock Readout */}
+              <div className="shrink-0 px-2.5 py-1 rounded-xl bg-black/55 border border-[#FF4800]/45">
+                <span className="font-mono text-xs font-black text-[#FF6A2B] tabular-nums">
+                  00:60
+                </span>
+              </div>
             </div>
           </div>
         </section>
